@@ -173,12 +173,8 @@ fn listed(words: &[&str]) -> String {
 
 /// Reports steps over a whole field that end with a shorter one.
 fn check_steps(job: &Job, cron: &Cron) -> Option<Finding> {
-    let hours = cron.hour.bits;
-    let next_hours = hours >> 1 | (hours & 1) << 23;
-    let units = Unit::ALL.into_iter().filter(|unit| match unit {
-        Unit::Minute => hours & next_hours != 0,
-        _ => true,
-    });
+    let units = Unit::ALL.into_iter();
+    let units = units.filter(|unit| *unit != Unit::Minute || goes_on_in_next_hour(cron));
     for unit in units {
         let [range] = cron.field(unit).ranges[..] else {
             continue;
@@ -191,6 +187,14 @@ fn check_steps(job: &Job, cron: &Cron) -> Option<Finding> {
         }
     }
     None
+}
+
+/// Whether any two hours follow each other, so that the last minute of the one
+/// comes before the first of the other.
+fn goes_on_in_next_hour(cron: &Cron) -> bool {
+    let hours = cron.hour.bits;
+    let next_hours = hours >> 1 | (hours & 1) << 23;
+    hours & next_hours != 0
 }
 
 /// Says which run systemd loses after a step that goes on into the next day or
@@ -228,7 +232,10 @@ fn uneven(unit: Unit, low: u32, step: u32) -> Option<String> {
 }
 
 fn check_github(job: &Job, cron: &Cron) -> Option<Finding> {
-    let minutes: Vec<u32> = cron.minute.values().collect();
+    let mut minutes: Vec<u32> = cron.minute.values().collect();
+    if goes_on_in_next_hour(cron) {
+        minutes.push(minutes[0] + 60);
+    }
     let shortest = minutes.windows(2).map(|pair| pair[1] - pair[0]).min();
     if shortest.is_some_and(|gap| gap < GITHUB_INTERVAL) {
         let message = format!(
@@ -237,7 +244,7 @@ fn check_github(job: &Job, cron: &Cron) -> Option<Finding> {
         );
         return Some(Finding::of(job, Code::GithubInterval, message));
     }
-    (minutes == [0]).then(|| {
+    (cron.minute.bits == 1).then(|| {
         let message = "GitHub is busiest at the start of an hour, and delays or drops runs then. \
                        Take another minute";
         Finding::of(job, Code::GithubDelay, message.to_owned())

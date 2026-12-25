@@ -31,7 +31,8 @@ const MOST_RUNS: i64 = 10_000;
 
 const HELP: &str = "\
 Reads crontabs, files in cron.d, systemd timers, CronJobs of Kubernetes and
-workflows of GitHub Actions. A directory is searched for all of them.
+workflows of GitHub Actions. A directory is searched for all of them, without
+following links.
 
 Examples:
   clockslip next /etc/cron.d /usr/lib/systemd/system

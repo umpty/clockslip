@@ -278,6 +278,13 @@ fn reports_the_limits_of_github() {
         ),
         (
             "github",
+            "2,58 * * * *",
+            &["github-interval"],
+            "at most every 5 minutes",
+        ),
+        ("github", "2,58 3 * * *", &[], ""),
+        (
+            "github",
             "0 5 * * *",
             &["github-delay"],
             "busiest at the start of an hour",

@@ -329,3 +329,31 @@ fn a_very_long_schedule_is_shortened_for_people() {
         run.stderr
     );
 }
+
+#[test]
+fn a_directory_is_recognized_from_the_inside() {
+    let folder = repository();
+    for (inside, expected) in [
+        (".github/workflows", "nightly.yml:5"),
+        ("etc/cron.d", "backup:4"),
+        ("system/backup.timer.d", "more.conf:2"),
+    ] {
+        let mut command = folder.command(&["next", "--from", "2027-01-01"]);
+        let output = command.current_dir(folder.path(inside)).output().unwrap();
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(text.contains(expected), "{inside}: {text}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn links_in_a_directory_are_not_followed() {
+    let folder = Folder::new(&[("a/x.cron", "0 5 * * * x\n"), ("b/y.cron", "0 6 * * * y\n")]);
+    std::os::unix::fs::symlink(folder.path("b"), folder.path("a/b")).unwrap();
+    std::os::unix::fs::symlink(folder.path("a"), folder.path("a/again")).unwrap();
+    std::os::unix::fs::symlink(folder.path("b/y.cron"), folder.path("a/y.cron")).unwrap();
+    let run = folder.run(&["next", "a", "-n", "1"]);
+    assert_eq!((run.code, run.stdout.lines().count()), (Some(0), 1));
+    let run = folder.run(&["next", "a/y.cron", "-n", "1"]);
+    assert!(run.stdout.contains("0 6 * * *"), "{}", run.stdout);
+}

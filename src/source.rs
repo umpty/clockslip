@@ -185,6 +185,8 @@ fn folder(path: &Path) -> &str {
 
 /// Tells the format from the name of a file and of its directory.
 fn by_name(path: &Path) -> Option<Format> {
+    // Inside cron.d the path of a file does not name the directory.
+    let path = &std::path::absolute(path).ok()?;
     let name = path.file_name()?.to_str()?;
     let extension = path
         .extension()
