@@ -85,11 +85,13 @@ A clock that jumps leaves out local times in spring and repeats some in autumn. 
 | Kubernetes | is lost | runs twice | either is enough |
 | GitHub | runs right after the jump | not documented | either is enough |
 
-Versions of systemd from before December 2026, which are in Debian 13 and Ubuntu 24.04, also stop a timer such as `0/7:00` when the clock goes forward, and it does not start again by itself. `check` reports it as `timer-stops`. The same timer written as `0..23/7:00` runs on.
+Versions of systemd from before December 2026, which are in Debian 13 and Ubuntu 24.04, also stop a timer such as `0/7:00` or `*-1/5-1 02:30` when the clock goes forward, and it does not start again by itself. `check` reports it as `timer-stops`. The same timers written as `0..23/7:00` and `*-1..12/5-1 02:30` run on.
 
 In both crons a day field that starts with `*`, such as `*/2`, makes that both have to match.
 
 This comes from the programs, not from their manuals. Random schedules, most of them around changes of the clock in 14 time zones, were given to clockslip and to the real thing: the main loop of Debian's cron 3.0pl1-197 and of cronie 1.8.0 on a simulated clock, `systemd-analyze calendar` of systemd 263, and the cron package of Kubernetes. In the last comparison, of 16,000 schedules for each of the first three and 40,000 for Kubernetes, every run and every refusal was the same. [CONTRIBUTING.md](CONTRIBUTING.md#comparison) tells how to repeat it, and which cases are known to differ. GitHub does not publish its scheduler, so there clockslip follows the documentation.
+
+What is accepted was compared too. Of 32,000 random crontabs for each cron, with carriage returns, zero bytes, open quotes and lines of every length, clockslip read exactly the lines that cron read. Debian's cron drops a whole file for one mistake, and cronie only the line.
 
 ### Speed
 

@@ -1,5 +1,6 @@
 //! Runs the program the way a user does.
 
+mod acceptance;
 mod answers;
 mod arbitrary;
 mod check;

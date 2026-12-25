@@ -15,8 +15,6 @@ pub enum Flavour {
     Cronie,
 }
 
-/// Text longer than this is not a number or a name to cron.
-const LONGEST_WORD: usize = 99;
 /// Cron takes a larger jump of the clock for a correction.
 pub const LARGEST_JUMP: i64 = 3 * HOUR;
 
@@ -204,7 +202,12 @@ impl<'a> Reader<'a> {
             .count();
         let (word, rest) = self.rest.split_at(length);
         self.rest = rest;
-        if length > LONGEST_WORD { "" } else { word }
+        // Longer text is not a number or a name to cron.
+        let longest = match self.flavour {
+            Flavour::Debian => 999,
+            Flavour::Cronie => 131_071,
+        };
+        if length > longest { "" } else { word }
     }
 
     fn eat(&mut self, character: char) -> bool {

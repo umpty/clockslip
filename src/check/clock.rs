@@ -38,43 +38,42 @@ pub(super) fn check(job: &Job, after: i64) -> Vec<Finding> {
     for change in changes(job).into_iter().filter(near) {
         let surprises = surprises(job, change).into_iter();
         let found = surprises.map(|surprise| describe(job, &surprise));
-        for finding in found.chain(stopped(job, change)) {
+        for finding in found {
             if findings.iter().all(|known| known.code != finding.code) {
                 findings.push(finding);
             }
         }
     }
+    findings.extend(ended(job, after));
     findings
 }
 
-/// Reports a timer that older versions of systemd stop in the night before the
-/// clock goes forward. The hour after the last one of the day is carried over to
-/// a time after the jump, and from there the search runs in a circle.
-fn stopped(job: &Job, change: i64) -> Option<Finding> {
-    let Timing::Systemd(expression, _) = &job.timing else {
+/// Reports a timer that older versions of systemd end, because they cannot find
+/// the next run.
+fn ended(job: &Job, after: i64) -> Option<Finding> {
+    let Timing::Systemd(expression, Clock::Zone(zone)) = &job.timing else {
         return None;
     };
-    let (first, step) = systemd::open_step(&expression.hour)?;
-    let position = job.zone.span_at(change);
-    let spans = &job.zone.spans()[position - 1..];
-    let (before, after) = (spans[0].local_end(), spans[1].local_start());
-    let midnight = Date::of(before).midnight();
-    let last = first + (23 - first) / step * step;
-    let carried = midnight + (last + step - 24) * HOUR;
-    // A jump within the hour does not send the search back.
-    let same_hour = carried < after && (carried + after - before) / HOUR == carried / HOUR;
-    if after < before || last == 23 || carried < before || same_hour {
-        return None;
-    }
-    let runs_last = expression.next(midnight - DAY + last * HOUR, midnight);
-    runs_last?;
-    let zone = job.zone.name();
-    let date = date(before);
-    let message = format!(
-        "{OLD_SYSTEMD} stop this timer in the night to {date}, when the clock in {zone} goes \
-         forward, until it is started again. Write {first}..23/{step} for the hour"
+    let ended = systemd::ended(expression, zone, after, AHEAD)?;
+    let when = ended.last.map_or_else(
+        || "cannot find the next run of this timer".to_owned(),
+        |last| {
+            let local = zone.local(last);
+            let time = local.rem_euclid(DAY) / MINUTE;
+            let (hour, minute) = (time / 60, time % 60);
+            let date = date(local);
+            format!("cannot find the run after {hour:02}:{minute:02} on {date}")
+        },
     );
-    Some(Finding::of(job, Code::TimerStops, message).at(change, &job.zone))
+    let message = format!(
+        "{OLD_SYSTEMD} {when} in {}, and the timer ends until it is started again. Write {} for \
+         the {}",
+        zone.name(),
+        ended.instead,
+        ended.part
+    );
+    let finding = Finding::of(job, Code::TimerStops, message);
+    Some(finding.at(ended.last.unwrap_or(after), zone))
 }
 
 /// The instants at which a clock changes that matters to the job.

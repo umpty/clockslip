@@ -1,35 +1,51 @@
 #!/usr/bin/env bash
-# Compares the runs of random schedules with those of the real programs, which
-# run in containers. Four of them run at a time.
+# Compares what clockslip makes of random schedules and files with what the real
+# programs make of them, which run in containers. Four of them run at a time.
 #
-# usage: compare/run <debian|cronie|systemd|kubernetes> [number] [seed]
-#        compare/run --record
+# usage: compare/run <comparison> [number] [seed]
+#        compare/run --record [comparison]
+#
+# The runs: debian, cronie, systemd, kubernetes.
+# What is accepted: debian-crontabs, cronie-crontabs.
+# The timers that systemd from before December 2026 ends: old-systemd.
 #
 # With --record the answers in tests/answers are written again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+comparisons='debian cronie systemd kubernetes debian-crontabs cronie-crontabs old-systemd'
+
 answers() {
-  local system=$1 number=$2 seed=$3 directory=$4 part
-  docker build --quiet --tag "clockslip-$system" --file "compare/Dockerfile.$system" compare > /dev/null
+  local name=$1 number=$(($2 / 4)) seed=$(($3 * 4)) directory=$4 part system script='' version=''
+  case $name in
+    *-crontabs) system=${name%-crontabs} script=/crontabs.py ;;
+    old-systemd) system=systemd script=/stopping.py ;;
+    *) system=$name ;;
+  esac
+  [ "$name" != old-systemd ] || version='--build-arg=VERSION=stable'
+  docker build --quiet --tag "clockslip-$name" ${version:+"$version"} --file "compare/Dockerfile.$system" compare > /dev/null
   cargo build --quiet --release --example cases
   for part in 0 1 2 3; do
-    target/release/examples/cases "$system" $((number / 4)) $((seed * 4 + part)) \
-      | docker run --rm --interactive --cpus 1 "clockslip-$system" > "$directory/$system.$part" &
+    if [ -n "$script" ]; then
+      docker run --rm --cpus 1 "clockslip-$name" python3 "$script" "$number" $((seed + part))
+    else
+      target/release/examples/cases "$name" "$number" $((seed + part)) \
+        | docker run --rm --interactive --cpus 1 "clockslip-$name"
+    fi > "$directory/$name.$part" &
   done
   wait
-  cat "$directory/$system".[0-3] > "$directory/$system.txt"
+  cat "$directory/$name".[0-3] > "$directory/$name.txt"
 }
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 if [ "${1:-}" = --record ]; then
-  for system in debian cronie systemd kubernetes; do
-    answers "$system" 2000 1 "$work"
-    awk -F '\t' 'length($7) < 160 && kept++ < 600' "$work/$system.txt" > "tests/answers/$system.txt"
+  for name in ${2:-$comparisons}; do
+    answers "$name" 2000 1 "$work"
+    awk 'length < 400 && kept++ < 600' "$work/$name.txt" > "tests/answers/$name.txt"
   done
   exit
 fi
-system=${1:?"usage: compare/run <debian|cronie|systemd|kubernetes> [number] [seed]"}
-answers "$system" "${2:-4000}" "${3:-2}" "$work"
-ANSWERS=$work cargo test --release --test cli "agrees_with_$system" -- --nocapture
+name=${1:?"usage: compare/run <${comparisons// /|}> [number] [seed]"}
+answers "$name" "${2:-4000}" "${3:-2}" "$work"
+ANSWERS=$work cargo test --release --test cli "agrees_with_${name//-/_}" -- --nocapture --skip "agrees_with_${name}_"

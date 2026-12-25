@@ -1,0 +1,600 @@
+Asia/Beirut	1809624660	*-*-* 3/12:4	1837602240
+America/New_York	1814419320	*-5/2-* 6:5	
+America/Santiago	1825880460	*-*-9/1 4:8	
+Europe/London	1811512500	*-*-2 2..23/7:8	
+Europe/London	1827640560	*-6/2-* 4:3	
+Africa/Cairo	1817132340	*-*-5..31/11 1/7:6	1840478760
+America/Santiago	1825434360	*-6..12/3-* 3:4	
+Asia/Beirut	1800999660	*-*-* 5:0	
+America/New_York	1812333480	Mon..Fri *-7/2-* 6:6	
+Europe/London	1806113520	*-*-* 5:4	
+Europe/Berlin	1816382760	Sat *-1/2-3/22 6/3:6/42	
+Asia/Beirut	1823662080	*-5/1-8/13 1:2	
+Europe/Berlin	1801364760	*-4-9/16 2:1	
+Australia/Sydney	1818338640	8/4:5	
+Europe/Berlin	1826063520	5:1	
+Europe/Berlin	1809005340	Mon..Fri 7/6:3	
+America/Santiago	1814203380	Sat *-6/1-* 8:7	
+Europe/Berlin	1826491260	Mon..Fri *-*-* 7/10:0	
+Europe/London	1820809380	*-6/3-* 3:2	
+America/New_York	1829919420	*-3/6-* 1:1	
+America/New_York	1812673200	Mon..Fri 6/8:7/48	
+Australia/Lord_Howe	1823213100	*-*-8/13 8/6:7/1	1853144940
+Africa/Cairo	1809036780	*-6/3-8 0:1	
+Europe/Berlin	1806940080	Mon..Fri *-9/3-4 2/21:0	
+America/New_York	1823381520	Mon *-*-3/5 4:6	
+Australia/Lord_Howe	1813358880	Mon..Fri *-*-* 0:0/51	
+Asia/Beirut	1801103640	Mon *-9-7/6 6:5	
+Asia/Beirut	1820974140	*-5/4-* 0/17:5	
+America/New_York	1807432800	5:3	
+Australia/Lord_Howe	1824701040	*-9/1-1..31/2 4..23/13:3	
+Europe/London	1826268780	6..23/7:4	
+Australia/Lord_Howe	1816355160	4:6	
+America/New_York	1804644840	*-3..12/6-3/23 2:7/42	
+Asia/Beirut	1810040340	Mon 2/3:4	
+Africa/Cairo	1808976120	Mon..Fri 5:0	
+America/Santiago	1829960040	Mon..Fri *-3/1-* 7:7	
+Australia/Sydney	1810755300	*-1/1-* 6/4:3	1822478580
+Australia/Sydney	1830050940	5:3	
+Africa/Cairo	1825086240	0/5:6	1840471560
+Asia/Beirut	1807459440	*-1/8-1 6:0	1819767600
+Africa/Cairo	1800783180	*-*-6/12 5/11:8	
+America/Santiago	1808149020	*-8..12/1-4/5 1/2:8	1882753680
+America/Santiago	1820566200	*-*-5 6:0	
+Australia/Sydney	1825441200	*-7/1-4/7 4:1	1853431260
+America/New_York	1819166280	*-*-* 6/4:0	1836442800
+Australia/Sydney	1821568080	Sat *-2..12/10-3 2:4	
+Europe/London	1815212760	3:8	
+Europe/London	1810978920	*-*-6/18 5:2	
+America/Santiago	1825960740	*-1/1-* 6/15:3	1851555780
+Australia/Lord_Howe	1798797180	Mon *-2-7/14 2:5	
+Australia/Sydney	1800478500	*-*-* 1/17:8	1822464480
+America/New_York	1829437860	*-*-6/14 5/17:6	
+Europe/Berlin	1826421360	Sat *-*-3/10 3/12:3	
+Europe/Berlin	1819717200	Mon 5/9:0	
+Australia/Sydney	1809836520	*-8/2-8/17 8:0/43	
+Africa/Cairo	1808501580	5:0	
+Australia/Sydney	1809027840	Mon..Fri *-4/1-* 1:3	
+America/Santiago	1815367020	*-*-4/17 5/4:2	1818896520
+America/New_York	1829556660	0:6	
+Europe/Berlin	1814491740	*-2/8-7/4 7/14:8	1825013280
+Australia/Lord_Howe	1810330140	Mon *-*-5/23 8:2	1814736720
+Asia/Beirut	1799209140	Mon 1:4	
+Australia/Lord_Howe	1799159520	4:4	
+America/New_York	1819063860	*-8/3-8/6 8:3	
+America/Santiago	1826355960	Mon *-*-8/23 4:4	
+Europe/London	1808724960	Sat 0:8	
+Europe/Berlin	1809328140	Mon 6:0	
+Asia/Beirut	1802221440	0:5	
+Asia/Beirut	1802004120	Sat 0:4	
+Europe/Berlin	1807453560	2:6	
+Europe/London	1810119600	1:7	
+America/Santiago	1800570660	*-3-9 6/6:3	
+America/New_York	1826374980	8:4/53	
+America/Santiago	1815440160	6:5	
+America/New_York	1816728540	*-*-5/24 2/16:8	
+Australia/Sydney	1819812420	*-*-9/10 8:6	1822169160
+Africa/Cairo	1803542580	5:5	
+Australia/Lord_Howe	1816576680	6:2	
+Australia/Sydney	1828211340	Sat *-8/2-3 0:5/24	
+Australia/Sydney	1826468760	7:8	
+Europe/London	1818238800	*-7/2-8/23 3/5:3	
+America/Santiago	1817581080	Mon 6..23/4:8	
+America/Santiago	1815347280	*-*-3/17 1:2	1818738120
+America/Santiago	1798833420	*-*-8/4 4:4	
+Australia/Sydney	1828140780	7/3:8	
+Europe/London	1823642460	Mon 2:0	
+Australia/Lord_Howe	1810092420	Mon..Fri *-1/7-6 1:3	
+America/New_York	1809088800	Sat 6/8:1	1836442860
+America/Santiago	1823567220	*-*-4/26 4:1	1851235260
+Asia/Beirut	1819034760	*-9/2-* 7:7	
+Europe/Berlin	1813708140	8:3	
+Africa/Cairo	1806020700	Mon *-7/1-* 2:1	
+Europe/London	1800055740	Mon..Fri 3/19:2	
+Australia/Sydney	1806325200	4:2	
+America/New_York	1800693600	*-*-5 8:4	
+Australia/Lord_Howe	1800377040	*-*-4/13 6:6	
+America/Santiago	1813354260	4/18:2	1820109720
+Europe/Berlin	1805352420	*-*-5 0:7	
+America/New_York	1830135360	Mon *-2/3-* 7:5	
+Australia/Lord_Howe	1809612180	*-*-7/16 7:4	1821645240
+America/New_York	1825621440	8:8	
+America/Santiago	1823546460	*-7/5-* 1:7	
+Asia/Beirut	1802376000	0:1	
+Australia/Sydney	1829739960	Mon..Fri *-7-3/26 4:8	
+Europe/Berlin	1825592760	Mon..Fri *-7/2-6/22 5:0	
+Asia/Beirut	1817240100	Mon..Fri *-7/5-1/17 0:5	
+Europe/London	1817911920	Mon *-9/1-* 1:3	
+Australia/Lord_Howe	1813057800	3/2:8	
+Africa/Cairo	1809912480	Sat *-3/7-* 5/7:4	1824915840
+Australia/Sydney	1827475920	2:1	
+Australia/Lord_Howe	1819087440	3:2	
+Australia/Lord_Howe	1811900700	0/11:6	1822476960
+Asia/Beirut	1830052620	*-8/1-7/1 6:4	
+America/New_York	1818657360	Mon *-8-4/12 5/12:8	
+America/Santiago	1812045060	Sat 1:4	
+Asia/Beirut	1811761560	*-3/3-* 6:2	
+America/New_York	1803227460	Sat *-*-* 5:1/17	
+Europe/London	1828259940	5:1/31	
+Europe/Berlin	1808356980	*-*-7 8:7	
+America/Santiago	1826437200	*-1/2-3/10 0:5	
+America/Santiago	1819012380	Mon *-*-* 5:2/34	
+Africa/Cairo	1814502000	Mon *-6/4-9 6:2	
+Australia/Sydney	1811104800	Mon *-*-3/8 2/8:8	1822032480
+America/New_York	1818944940	8/7:7	1836443220
+Africa/Cairo	1821482880	*-1/9-* 3/7:3	1824994980
+Asia/Beirut	1829824920	*-*-* 5:7	
+Europe/London	1826783580	Mon..Fri 0:5	
+America/New_York	1810653480	*-*-* 8:7	
+Africa/Cairo	1823536080	Mon..Fri 5/4:4	1840475040
+Asia/Beirut	1822081380	2:4/16	
+Australia/Lord_Howe	1826729040	Mon 4/17:3	
+America/Santiago	1804465320	Mon..Fri *-*-6/24 6:6	1819620360
+Africa/Cairo	1816207680	Mon..Fri *-5/3-1/30 0:0	
+Australia/Sydney	1801887720	Mon 1:5	
+Europe/Berlin	1801953420	Mon *-*-7/1 5:1	
+Europe/Berlin	1830274980	Sat *-8/2-* 5:8	
+Australia/Sydney	1800459060	*-*-8 0:0	
+America/Santiago	1815039240	6:2	
+Australia/Lord_Howe	1820375160	*-3/6-* 1:1	
+America/New_York	1806412800	Sat *-7/1-7/1 4:1	
+Australia/Sydney	1803682860	*-*-3/8 0:2	1821967320
+America/New_York	1815354420	*-8/2-* 1:5	
+Europe/Berlin	1802398380	*-9/2-* 6:4	
+America/New_York	1810557900	Sat *-*-1/8 2/2:5	
+Australia/Sydney	1806654660	*-7/5-2/14 1:4	
+Asia/Beirut	1804717260	*-*-2 2/2:5	
+Africa/Cairo	1798958220	*-1/9-* 8/3:0/50	1825019400
+Africa/Cairo	1819903440	Sat 7/15:4	
+America/Santiago	1810187280	Mon..Fri 5:2/24	
+America/Santiago	1812834300	Mon *-*-5..31/2 5/4:0	
+Asia/Beirut	1811526120	7:3	
+America/New_York	1822321500	Mon..Fri *-2-3/14 0:8	
+Europe/London	1804459140	*-7/5-1/5 0:4	
+Europe/Berlin	1823762460	*-*-* 3:6	
+Africa/Cairo	1828217280	Mon *-4/1-* 6:6	
+Australia/Lord_Howe	1807227180	*-8/4-8/4 2:7	
+America/Santiago	1801195080	0/3:5/49	1820109240
+Australia/Sydney	1798879620	Mon *-2-4/20 3:7	
+Asia/Beirut	1814500260	1/11:4	
+Europe/Berlin	1802961000	Mon..Fri 3:4	
+Australia/Sydney	1800413280	*-9/2-4/25 4/8:2	1822212120
+Australia/Sydney	1805341980	*-*-8 8/12:2/52	
+America/Santiago	1825051080	*-1/1-* 1:4	
+Australia/Lord_Howe	1825461420	4:6	
+Asia/Beirut	1825214820	*-*-2 4:7	
+America/New_York	1816798560	*-*-3 5:4/17	
+Europe/Berlin	1815695220	*-*-* 0:6	
+America/Santiago	1803572460	7/12:4	1820099040
+Asia/Beirut	1802064360	Mon *-7..12/2-8/8 6..23/17:0	
+Europe/Berlin	1828406460	Mon..Fri *-9-* 2:2	
+Africa/Cairo	1811572620	*-8/4-* 7:2	
+Australia/Sydney	1820332260	Mon..Fri *-*-9/2 8/3:7	
+Asia/Beirut	1812214200	2:3	
+Australia/Lord_Howe	1799595000	Sat *-2/9-1/10 8:3	
+Africa/Cairo	1816641900	Mon *-5/3-2/4 2/1:3/13	
+Australia/Sydney	1825191000	Mon *-1/9-* 4:1	
+Europe/London	1819340400	Sat *-*-3..31/28 5/16:1	
+Australia/Lord_Howe	1802208060	*-9/1-6 8:2	
+America/Santiago	1814572380	Mon..Fri *-1-3/9 2:4	
+Asia/Beirut	1815494160	Mon 2:0	
+Europe/London	1804341660	7:5	
+Asia/Beirut	1815175140	*-4/6-* 1:3	1824937380
+Australia/Sydney	1806566820	*-7/5-7/7 1/11:6..59/51	
+Australia/Sydney	1809785280	*-5/7-* 7:5	
+America/New_York	1806071040	*-*-9/21 0/14:4	1899313440
+Europe/Berlin	1812241860	Mon *-*-3/15 0:8	
+Europe/Berlin	1822862280	*-7-* 8:7	
+Africa/Cairo	1827123900	Mon *-*-9/6 2/14:7	
+Australia/Lord_Howe	1808693040	*-4-5 8/1:5	
+America/Santiago	1804538280	*-*-* 5:0	
+Asia/Beirut	1816327860	Sat *-*-* 8:0	
+Australia/Sydney	1808441700	*-3/5-5..31/3 7/14:8	
+Asia/Beirut	1815420780	Mon 0:0	
+America/Santiago	1802721180	*-1/1-* 8:1	
+Europe/London	1813887900	*-*-5 1:5	
+Asia/Beirut	1827118740	5:1	
+Europe/Berlin	1825406220	*-9/1-* 2:8	
+America/Santiago	1820932980	1:3	
+Australia/Lord_Howe	1822458840	Sat 0/11:8	1822477080
+America/New_York	1809579300	3/11:5	
+Asia/Beirut	1825506060	*-*-9 3:8/42	
+Australia/Sydney	1820336400	*-2-* 8:3	
+America/Santiago	1808894760	*-2/2-2/12 0:0	1819252800
+Europe/London	1827196800	3:5	
+America/New_York	1805303700	Mon *-2/9-4 6:2	1805303700
+Asia/Beirut	1822483620	*-*-* 0:1	
+Australia/Sydney	1818332640	*-7/2-* 8:1	
+Europe/London	1817490540	Mon *-*-2/16 2/14:6	
+Australia/Sydney	1818797220	*-6-* 8:5	
+Europe/London	1806821100	Mon..Fri *-7/5-5/21 0:2..59/37	
+Australia/Lord_Howe	1818766680	*-3/1-1/10 5:7	
+America/Santiago	1814978400	*-4/6-* 2:2	
+Asia/Beirut	1818778800	Sat *-5/4-* 8:6	
+Europe/Berlin	1801719240	Mon *-*-1/18 4..23/7:0	
+America/New_York	1805801280	*-8/3-1/25 7:1	
+Asia/Beirut	1810369440	Mon..Fri 2:6	
+America/New_York	1827984660	3:5	
+Australia/Lord_Howe	1802931120	*-1/8-* 0/9:1	
+Asia/Beirut	1823980080	Mon 4:4	
+Australia/Sydney	1810264680	3:0	
+Australia/Sydney	1805440080	*-*-7/2 6:5	
+Europe/London	1801449480	*-4..12/7-* 5:2	
+Australia/Lord_Howe	1814732760	Sat *-*-* 5:7	
+Africa/Cairo	1829104440	Sat 0..23/1:7	
+America/Santiago	1822332360	*-7/3-7..31/6 3:3	
+Asia/Beirut	1822930020	*-7-2/14 5:2	
+Africa/Cairo	1818337020	Sat 1:4	
+America/Santiago	1805344620	7/15:7	1820110020
+Australia/Sydney	1825420860	*-*-5/9 3:8	1853255280
+Asia/Beirut	1809225720	Mon..Fri *-1-* 8:5/42	
+Europe/Berlin	1800973140	4:3	
+Africa/Cairo	1809504240	Mon 5:2	
+Australia/Lord_Howe	1829560860	*-*-* 0:6	
+America/Santiago	1808711100	*-2/4-6/5 7/6:6	
+Europe/London	1826826840	*-*-* 8/4:0	
+Europe/London	1806192060	Sat 4:1	
+America/Santiago	1817301480	*-4/1-6/6 1/6:4	1851289440
+Asia/Beirut	1809295440	*-*-3 7:5/48	
+America/New_York	1826590620	*-*-* 7/2:5	
+America/New_York	1809983520	*-9-8/15 8:1	
+Europe/Berlin	1829350860	3:2	
+Africa/Cairo	1814472420	Mon *-*-3/18 6/10:4	
+Australia/Sydney	1824535260	Mon *-*-* 6:5	
+America/New_York	1825370280	3:5	
+Australia/Sydney	1815270300	*-*-* 5:7	
+Europe/London	1807605780	*-1-* 3/12:3	
+Europe/London	1808284380	*-2/4-3/18 2:0	
+Asia/Beirut	1813672920	*-*-* 8:6	
+America/New_York	1821764880	*-7/2-5/26 1:1/50	
+Australia/Sydney	1823746920	4:0	
+Europe/Berlin	1815285480	Sat 4/1:5	
+Australia/Sydney	1818770280	*-8-* 1/18:2	
+Australia/Lord_Howe	1815670020	7/14:2	1822473120
+America/Santiago	1806257820	7/12:8	1820099280
+Asia/Beirut	1822860840	*-*-* 7:4	
+America/Santiago	1804069620	7:1	
+Asia/Beirut	1801939560	*-9/1-* 6:7	
+Europe/Berlin	1815698760	*-*-9/16 5:7	
+Asia/Beirut	1830365640	Mon 2/20:1	
+Australia/Sydney	1803954060	*-*-8/16 8:6	1821737160
+Africa/Cairo	1817751720	7/10:0	1840460400
+America/New_York	1809934740	*-7..12/2-9/22 5/17:5	
+Australia/Lord_Howe	1824972840	*-5/4-2/13 8..23/9:3	1853735580
+America/Santiago	1808231220	Mon *-*-2/14 5:8	1819616880
+Africa/Cairo	1829232960	5/18:3	
+America/New_York	1829606280	Mon..Fri *-9/3-* 1:7	
+America/New_York	1822946460	*-4/1-* 8:1	
+Europe/London	1802770560	*-1/7-2/16 4/2:0	
+Europe/Berlin	1829815800	*-6-* 7:0	
+Asia/Beirut	1829761980	*-6/4-* 5:1	
+Australia/Sydney	1807823340	Mon..Fri 5:6	
+Australia/Sydney	1808753580	5:0	
+America/New_York	1814646720	6:4	
+America/Santiago	1802355780	2/21:6..59/24	
+America/Santiago	1820145480	Sat 4:0	
+Australia/Lord_Howe	1800980580	*-*-* 2/7:3	
+America/New_York	1814973720	*-2-4/18 3:7/30	1866443820
+America/New_York	1821535740	*-9..12/1-* 3:8	
+Europe/London	1823797080	Mon..Fri 2:6	
+Australia/Sydney	1800638640	*-1/10-* 4:3	
+Australia/Sydney	1807425900	Mon..Fri *-*-2 1:4	
+America/Santiago	1813664280	5:7	
+Australia/Sydney	1811473200	*-*-1/22 7:2/54	1821650160
+Europe/Berlin	1821018060	*-*-7..31/2 8:1	
+Europe/London	1812161220	*-*-6/6 2:1	
+Europe/London	1827822780	*-*-6 4:7	
+America/New_York	1806969060	Sat *-*-* 8..23/8:1	
+America/Santiago	1808059620	*-5/2-1 3:8	
+Australia/Sydney	1811479320	Mon..Fri 0/16:1	
+America/Santiago	1820214240	*-9/2-* 2:1	
+Australia/Lord_Howe	1826939280	8:3	
+America/New_York	1824061020	*-*-6/2 1/19:3	1867885380
+Australia/Lord_Howe	1824024420	*-*-4/23 2:3	1853595180
+Australia/Lord_Howe	1812754020	Mon 4:1	
+Europe/London	1801704840	Mon..Fri *-*-* 2:1	
+Australia/Lord_Howe	1826355660	*-*-* 1:7	
+Australia/Lord_Howe	1808990400	Mon..Fri *-*-4/20 8:6	1821735360
+Asia/Beirut	1828339560	*-2..12/2-4 3/19:0	
+Africa/Cairo	1814541300	*-1/7-4/24 5/11:7/21	
+Europe/Berlin	1814307840	Mon..Fri *-8/1-6/19 6:5	
+Australia/Lord_Howe	1822717140	*-2..12/5-9/3 4/10:7	
+Europe/Berlin	1807637580	*-*-5 3:0	
+Africa/Cairo	1808059800	*-*-* 7..23/5:2	
+Australia/Sydney	1819421760	6:0	
+Europe/London	1827227340	*-*-* 5/9:6	
+America/Santiago	1814298240	Mon..Fri *-9/2-6 7:4	
+Europe/Berlin	1825724580	Sat 1:8	
+America/New_York	1810578780	2/16:3	1836428580
+Europe/London	1817694360	*-*-1/27 0:6	2214000360
+Australia/Lord_Howe	1806613320	*-*-* 0:6	
+America/New_York	1799290140	Sat *-8/3-* 0/17:7	
+Australia/Sydney	1825772640	*-6-7 7/14:6	
+America/New_York	1812697560	*-7..12/3-8/3 6:5	
+Australia/Lord_Howe	1828283340	*-4/5-* 8/6:6	
+Africa/Cairo	1811429340	Sat 5..23/8:1	
+Europe/Berlin	1820167980	Mon..Fri *-*-6/7 0:2	
+Australia/Lord_Howe	1804398180	6/11:3	1822458780
+Asia/Beirut	1808510460	*-9/1-6..31/10 5..23/12:8	
+Australia/Lord_Howe	1817954100	Mon *-9/3-2..31/20 3:5	
+Australia/Lord_Howe	1802587500	*-1/6-6/6 8:2..59/48	
+Asia/Beirut	1810402740	6/2:4	1837627440
+America/Santiago	1817626260	*-3/5-* 5:0	
+Australia/Lord_Howe	1805856900	*-5/6-8/11 8:0	
+Australia/Sydney	1801146960	Sat *-7-* 6:3	
+Australia/Sydney	1808505840	Mon..Fri *-*-3/25 4:2	1822068120
+Europe/London	1810405320	6:7	
+Australia/Lord_Howe	1825597500	*-*-* 4:5	
+Australia/Lord_Howe	1805234580	*-*-9 7/13:6	
+Africa/Cairo	1829999580	*-4-* 2/20:7	1840478820
+Australia/Sydney	1814273280	Sat *-*-3..31/4 3/19:4/24	2138187120
+Europe/London	1817267760	*-*-4/1 7:4	
+Africa/Cairo	1811705520	*-7/2-3 6/12:3/39	
+Europe/London	1811001660	*-1/9-* 3:2	1824951720
+Africa/Cairo	1813538340	*-5/3-2 8/6:8	
+Asia/Beirut	1800976500	6:8	
+America/New_York	1814018280	Sat *-1/3-* 7:8	
+Australia/Sydney	1809932640	*-2/7-6/6 0:7	
+Europe/Berlin	1825471620	*-2/1-5 6:8	
+America/Santiago	1805505060	Mon *-1/7-6/15 8:2	1850472120
+Europe/Berlin	1804611780	*-7-6/25 6/14:1	
+Africa/Cairo	1803008640	Sat *-*-8/8 1:3	
+Europe/Berlin	1820153400	Mon..Fri *-*-4/22 1:2	
+Europe/London	1811431560	*-*-6 7/8:6	
+Europe/Berlin	1799744700	Mon..Fri 5/1:1	
+Asia/Beirut	1826864760	Mon 4:6	
+Europe/Berlin	1802064900	Mon *-1..12/6-7/6 0/21:5	
+America/New_York	1824556260	Mon..Fri *-*-7 3/19:6	
+Europe/Berlin	1804759740	Mon *-*-* 4/7:4	
+America/Santiago	1817887200	Sat *-2/3-6/9 6:8	
+Africa/Cairo	1812720360	*-8/2-5/26 0/6:6	
+Europe/Berlin	1816030620	1:3	
+Africa/Cairo	1818696660	*-5/1-3/20 5:0	
+America/New_York	1799859180	*-8-4/9 4:1	
+America/New_York	1822211940	5:4	
+Europe/London	1801925400	Sat 7:4	
+Europe/Berlin	1807825500	Mon..Fri 6:6	
+Europe/Berlin	1822726440	*-6..12/2-* 4:7	
+America/New_York	1800058440	Mon..Fri *-*-5/5 5:6	
+America/New_York	1810348140	Mon..Fri *-1/3-5 6:1	
+Asia/Beirut	1822030260	Mon..Fri 1:4	
+Europe/Berlin	1821720300	*-8/2-1/8 8/10:7	
+Australia/Sydney	1803387660	*-9-* 6:3	
+Europe/Berlin	1805785560	Sat *-*-* 7:2	
+Australia/Lord_Howe	1799687340	*-4/1-* 6:4	
+Europe/London	1808646000	Mon..Fri 3/18:7..59/50	
+America/Santiago	1809408420	*-1/11-9 4/8:6	
+America/Santiago	1829154240	Sat *-7/3-* 1:6	
+America/Santiago	1801047780	Sat 1:0	
+Europe/Berlin	1822886580	Sat 1:0	
+America/New_York	1812705000	*-*-7/7 3:4	
+Europe/Berlin	1804554360	7:4..59/9	
+Europe/Berlin	1820856960	*-9..12/1-5 8/6:5	
+Africa/Cairo	1826963220	Sat 5:1/40	
+Europe/London	1817895900	5:6	
+Africa/Cairo	1810296240	*-*-2/20 0:4	
+Australia/Lord_Howe	1823656260	*-*-6/1 7:7	
+Europe/London	1827253920	*-2/10-* 3:3	
+Australia/Lord_Howe	1815735900	Mon *-*-5/12 8:6	1815735900
+Europe/Berlin	1810095600	Sat *-1/7-* 4..23/18:7	
+Africa/Cairo	1821658920	Sat 3/20:3	
+Europe/Berlin	1800789420	Mon..Fri *-1..12/8-3..31/3 0/8:3..59/7	
+Europe/Berlin	1807822860	*-4-7 4/7:8	
+America/Santiago	1819848060	8:1	
+Europe/London	1827960780	6/15:2	1837630920
+Europe/Berlin	1807795740	*-*-1..31/3 5:0	
+Asia/Beirut	1816749120	*-8/3-2/29 5:0	
+Australia/Sydney	1806564540	Sat 4:8	
+Australia/Sydney	1830045780	*-1/1-* 7:1	
+Africa/Cairo	1806123180	*-*-2..31/6 3:5	
+Europe/Berlin	1819544820	*-7/1-1 5:7	
+Europe/London	1821951000	Mon..Fri 7:2	
+Australia/Lord_Howe	1822557420	*-*-8/6 1:8	1853505480
+Africa/Cairo	1822041300	*-8-8/22 3/14:1	
+Europe/Berlin	1817730060	Mon..Fri *-*-* 6..23/11:6	
+America/New_York	1828632660	Mon..Fri *-*-* 3:5	
+Africa/Cairo	1808845200	*-*-* 5:8	
+America/New_York	1801197240	Mon *-2..12/2-4/3 2:0	
+Australia/Lord_Howe	1818312900	Mon..Fri *-*-1/25 7:7	1819744620
+Australia/Sydney	1802645760	Mon..Fri *-8/1-1..31/25 8:5/30	
+Australia/Sydney	1816627620	Mon *-*-* 5/11:5	
+Australia/Sydney	1813787280	Mon..Fri *-4-9/4 4/17:2	
+Australia/Lord_Howe	1810201020	*-5/3-* 6:7	
+Asia/Beirut	1827852480	Mon *-5-2/11 8:7/43	
+Asia/Beirut	1799866920	Sat *-7/5-* 7:8	
+America/New_York	1816124760	2:4	
+Australia/Sydney	1828056900	Sat 0:1	
+Asia/Beirut	1826466600	Mon..Fri 1/5:2	
+Australia/Sydney	1816150740	3:8	
+Australia/Sydney	1800230940	Sat *-4..12/6-5/6 0:5	
+America/Santiago	1802769540	*-*-* 5:8	
+Africa/Cairo	1822079820	*-1..12/10-7/17 0:4	
+Europe/Berlin	1825221180	Mon..Fri *-*-9/3 2:8	
+America/New_York	1812650520	*-7-* 1:3	
+Europe/London	1821397440	*-2/4-1 0:0	
+Australia/Lord_Howe	1804409520	8:7	
+Australia/Lord_Howe	1809339660	Mon..Fri 0:4	
+America/New_York	1804794120	*-*-* 4:7	
+Asia/Beirut	1808802300	6/7:6	1837620360
+Asia/Beirut	1807334820	Sat *-1/8-* 6/1:7	1821902820
+Africa/Cairo	1826301180	*-7-4/19 7/11:2	
+America/Santiago	1817779800	Mon..Fri *-*-* 7:0	
+America/Santiago	1812693000	*-7/4-7 8..23/3:5/35	
+America/New_York	1824717480	7:2	
+Asia/Beirut	1801019760	*-6-9/17 3/19:1	
+Europe/London	1812263580	*-3/9-8 2/4:2/1	
+America/Santiago	1827623520	*-1/9-1/5 1:7	
+Asia/Beirut	1811442360	Mon *-*-1/24 4:5	
+Europe/London	1815399000	5:0	
+America/New_York	1816980900	Mon..Fri 2:2	
+America/Santiago	1812659520	*-*-* 6:8	
+Europe/Berlin	1828858680	Mon..Fri 6:0	
+America/New_York	1814677200	Mon..Fri 0:2	
+Europe/London	1809262560	*-7/2-3/25 5:5	
+America/Santiago	1827753420	Mon *-1/4-* 2:1	
+America/New_York	1814889900	*-*-7 8/5:3	
+Asia/Beirut	1804615380	Mon..Fri *-*-8/21 1:7	
+Australia/Sydney	1824189720	*-*-* 0:4	
+America/New_York	1823935920	*-*-* 2:6	
+Europe/Berlin	1828396440	7:6	
+Australia/Sydney	1816566600	Mon *-9/3-5/6 6/7:0	1816566600
+Australia/Sydney	1808980140	Mon..Fri *-7/1-* 6:2	
+Europe/London	1805614380	*-*-* 3:5	
+America/New_York	1822056900	*-*-3 5/17:2	
+Africa/Cairo	1799034000	Mon..Fri *-7-3/17 8..23/10:3	
+Australia/Sydney	1802368620	*-6/2-6/8 1:1	
+Africa/Cairo	1828409340	*-3-* 2:6	
+Europe/London	1803660000	*-*-* 3:0	
+Africa/Cairo	1811589360	6:5	
+Australia/Sydney	1808458020	Mon 7:2	
+Asia/Beirut	1806972300	4:2	
+Australia/Lord_Howe	1811427360	*-*-7/7 4/6:3	1822131180
+Europe/London	1805363280	1:6	
+Africa/Cairo	1812004200	8:0	
+Australia/Lord_Howe	1813718820	Mon 1:6	
+Europe/Berlin	1810134180	*-4/7-* 8:3	1827558180
+America/Santiago	1819313400	*-1/4-3/22 0/17:1	2009394060
+Australia/Lord_Howe	1828229460	Mon *-6/4-* 2:8	
+Europe/London	1813408620	Mon..Fri *-3-9 5:5	
+Asia/Beirut	1829657520	Mon 2:4	
+Africa/Cairo	1819684380	*-2/6-4/16 2:1	
+Asia/Beirut	1828978500	Mon *-*-8/2 3/14:8/38	
+Asia/Beirut	1805785080	Sat *-7/3-9/5 6:5	
+Europe/Berlin	1805414820	Mon..Fri *-8..12/1-* 3:8	
+Asia/Beirut	1814243640	*-3/3-9/10 5:7	
+Australia/Lord_Howe	1807947720	*-*-6 4/4:2	
+Australia/Sydney	1824597840	6/7:3	1885975380
+Europe/Berlin	1801455480	*-5/3-3/5 8:3	
+Europe/London	1803396900	Mon..Fri 2:0	
+Europe/Berlin	1816315800	Mon *-6/4-1/19 4/1:5	
+Europe/Berlin	1815707400	Mon..Fri *-*-7/16 4:5	
+Australia/Sydney	1801811280	Mon *-8/4-4/9 4:8	
+America/Santiago	1815717420	Mon *-*-* 8:8	
+Australia/Lord_Howe	1811231340	*-*-6..31/2 7/12:4	1885970040
+Australia/Sydney	1805386080	Sat 6:8	
+Australia/Sydney	1827335160	Mon *-7/3-7..31/10 4:4	
+Africa/Cairo	1814924160	Sat *-1/9-* 6/15:4	1824923040
+Europe/Berlin	1799865120	0:4	
+Asia/Beirut	1812120840	4/14:5	1837613100
+America/Santiago	1801412640	Sat *-6/5-3/21 1:8	
+Europe/Berlin	1811232120	Sat 5:5	
+Europe/London	1811725920	*-2/9-* 8:3	1827561780
+America/Santiago	1808417280	Sat *-*-2/13 4:0	1819440000
+America/Santiago	1827166800	Mon..Fri *-*-1/27 0/10:0	1851120000
+Australia/Lord_Howe	1807543680	Mon..Fri 7:0	
+America/New_York	1804941480	*-*-9/7 3:0	
+Australia/Lord_Howe	1816312620	4/1:1	
+Europe/London	1799295720	Mon..Fri *-7/2-7 7:4	
+Europe/London	1813897200	*-8/2-1..31/16 3:3	
+Asia/Beirut	1815687900	Mon *-*-* 8:7	
+Europe/London	1813183200	8/11:2	1837623720
+America/New_York	1825730280	*-5/3-8/1 0/6:5	
+Australia/Sydney	1809704580	Sat *-*-5 0/21:7	1917428820
+Australia/Lord_Howe	1816189080	Mon 3:2	
+America/New_York	1817302740	*-6/4-2/18 5..23/10:3	
+Australia/Lord_Howe	1824228300	8/1:2	
+America/New_York	1829754780	2..23/3:7	
+Europe/London	1803114360	Mon *-*-6 1:0	
+Australia/Lord_Howe	1810856880	*-7-3..31/25 4/3:2	
+Australia/Sydney	1826821860	4:5	
+Europe/Berlin	1815611760	*-9-6/11 3:7	
+Australia/Lord_Howe	1824440220	Sat *-9-4/6 3:8	1852648680
+Australia/Lord_Howe	1807081440	2:1	
+Africa/Cairo	1807928340	Mon..Fri *-3/5-* 6/12:2	
+Australia/Lord_Howe	1814879160	*-1..12/6-* 0:2	
+Africa/Cairo	1820428200	Sat *-9/2-8 7:3	
+Australia/Sydney	1809927480	Mon *-6/1-4/20 4:8	1809927480
+America/New_York	1800820200	Sat *-8-* 4/14:6	
+Europe/London	1822228560	1:2	
+America/Santiago	1817071140	7/11:2	1820095320
+Europe/London	1815893820	7..23/6:8	
+Australia/Sydney	1817249160	4/9:0	1822478400
+Australia/Sydney	1820784480	Sat *-8/3-* 6:5	
+America/Santiago	1811259720	Mon..Fri 2:5	
+Australia/Sydney	1812542280	Mon..Fri *-7-9/14 2/20:4	
+America/Santiago	1829128020	Sat 2:2	
+Asia/Beirut	1820113080	Mon *-7/1-* 0..23/10:6/27	
+Australia/Lord_Howe	1828773780	6:8	
+Asia/Beirut	1817100840	*-*-1/11 7:6	
+Europe/London	1800257340	Sat *-3/5-* 7:4	
+America/New_York	1814217180	Sat *-5-* 0:8	
+Europe/London	1806690840	1:7	
+Australia/Lord_Howe	1814642640	*-*-* 2:5	
+Europe/London	1823013420	Sat 7:0	
+Europe/London	1801816320	*-5..12/7-7/21 8:7/32	
+America/New_York	1810418760	Sat *-2/1-2/23 4/15:1	1829779260
+Europe/Berlin	1829554680	Mon..Fri *-1/11-* 6:6	
+Europe/London	1817021700	8:4	
+Asia/Beirut	1804124640	*-*-5/5 5:6	
+Africa/Cairo	1800615120	5:6	
+Europe/Berlin	1813547700	2/13:3/6	1837609020
+Australia/Lord_Howe	1826028420	4:6	
+Australia/Sydney	1828343160	Mon *-4..12/7-* 5:7	
+Australia/Lord_Howe	1823025060	Mon 5:3	
+Europe/London	1827492000	*-*-5/2 0:5	
+Europe/London	1800871200	Mon..Fri 2:4	
+Asia/Beirut	1813894620	Sat *-*-* 5/15:5	1837620300
+America/Santiago	1820782500	Sat *-*-5 8:6	
+America/New_York	1810998300	Sat *-8-4/16 0:6	
+America/Santiago	1822456980	Sat *-9-2 6:1/14	
+America/Santiago	1804066800	Sat *-8/2-* 2/16:4	
+Europe/Berlin	1816749420	Mon *-*-4 5..23/18:5	
+America/Santiago	1807401660	Mon *-*-1/23 2:8	1811138880
+Australia/Lord_Howe	1826189520	*-*-* 5:0	
+Australia/Lord_Howe	1826835000	Mon *-3/6-* 2:1	
+Europe/Berlin	1805277180	Mon..Fri *-*-4/14 0:2	
+America/Santiago	1821051360	Mon..Fri 7:0	
+Europe/Berlin	1829865060	*-*-* 0:3	
+Europe/Berlin	1822444860	*-8/1-* 7/3:3	
+Africa/Cairo	1802607660	*-3/1-* 7:7	
+America/Santiago	1813509180	Mon..Fri *-1/9-* 4:6	
+America/New_York	1804545840	8:5	
+America/New_York	1805056860	*-7/1-* 6/12:3	
+Asia/Beirut	1824369060	*-*-3 8:1	
+Europe/Berlin	1819532460	*-4..12/5-6 3/4:8	
+America/New_York	1813173360	6:1	
+Europe/London	1810277160	Mon..Fri *-*-* 5:1	
+America/New_York	1822365960	*-*-* 7:1	
+Africa/Cairo	1799757600	4:0/22	
+America/New_York	1802740560	Mon..Fri *-*-6/10 5:1	
+Europe/Berlin	1799083920	*-5/1-9/6 1:1	
+America/Santiago	1826610240	3:6	
+Africa/Cairo	1825962600	*-8/1-9/19 6:0	
+Europe/Berlin	1822008420	1:2	
+Asia/Beirut	1824529440	*-*-5 0:7	
+America/Santiago	1812263100	*-8/4-* 2/12:0	
+America/Santiago	1807599000	*-9-* 7/8:5	
+Australia/Lord_Howe	1830253380	*-3-1 4:8	
+Asia/Beirut	1804956180	*-1/8-6/9 0/17:6/11	1821797400
+Australia/Lord_Howe	1829209380	Mon..Fri *-3/2-4..31/2 4:2	
+America/Santiago	1802030160	Sat *-*-* 7/6:3	1820098980
+Australia/Sydney	1827720720	Mon *-8..12/1-7/20 1:1	1849186860
+Australia/Lord_Howe	1815330720	Sat *-2/5-5..31/10 3:7	
+Australia/Sydney	1826893980	Mon *-*-* 2/6:8	
+Australia/Sydney	1825525740	*-*-9/7 1:4	
+Australia/Sydney	1816665000	Mon..Fri 1/4:1	
+America/Santiago	1817174820	6/4:5	1820109900
+Australia/Sydney	1824343620	8:1	
+America/New_York	1809467520	*-*-* 5/15:1	1836435660
+Asia/Beirut	1822780320	*-*-9/4 2:6	
+America/Santiago	1814855040	*-9-* 8:4	
+Australia/Lord_Howe	1826771940	1:1	
+Asia/Beirut	1800254340	*-8/4-* 8/2:4	
+Australia/Sydney	1816996920	Mon *-8/3-* 2:4	
+Asia/Beirut	1825236540	Mon..Fri 4:2	
+Europe/London	1829133420	0:0	
+Europe/London	1815984960	Mon..Fri *-*-* 1/21:2/55	
+Africa/Cairo	1802337240	*-9/3-6/18 0:0	
+Europe/London	1828034100	*-*-* 0:7	
+Asia/Beirut	1825731240	*-9-* 6:5	
+Africa/Cairo	1824939840	*-7-7/7 4/8:0/34	
+Europe/London	1826003520	Sat *-*-* 2/4:3	1837634580
+Australia/Sydney	1803784140	Mon..Fri *-*-* 7/11:1	
+Europe/London	1803222660	*-6/4-6/18 8:0	
+Europe/London	1803952320	*-6-7 1:0	
+America/New_York	1804797720	*-4/3-2/17 6:4	
+America/Santiago	1815392400	*-6/3-2/16 4:0	
+Europe/London	1824272640	Mon..Fri 7/7:1	
+Europe/Berlin	1803008340	*-1/6-2 0:0	
+America/New_York	1827867840	*-*-1/10 7:8	
+Africa/Cairo	1799359140	*-2-6/11 5/6:7/9	

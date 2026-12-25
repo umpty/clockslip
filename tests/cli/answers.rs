@@ -79,7 +79,7 @@ fn own_answer(case: &Case) -> String {
     runs.join(" ")
 }
 
-fn answers(file: &str) -> String {
+pub(crate) fn answers(file: &str) -> String {
     let directory = std::env::var_os("ANSWERS").map_or_else(
         || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/answers"),
         PathBuf::from,

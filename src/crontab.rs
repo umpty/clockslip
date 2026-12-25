@@ -20,23 +20,67 @@ pub enum Kind {
 /// cronie delays a job by a day at most.
 const LONGEST_DELAY: u64 = 24 * 60;
 
+/// How much of a crontab a program reads.
+struct Limits {
+    /// Bytes of a line in which a variable is looked for.
+    setting: usize,
+    /// Bytes of a command from which it is refused.
+    command: usize,
+    /// The first line on which nothing may stand any more.
+    line: usize,
+    /// Bytes of comments and blank lines in one go.
+    comments: usize,
+    settings: usize,
+    entries: usize,
+}
+
+const NONE: usize = usize::MAX;
+const DEBIAN: Limits = Limits {
+    setting: 998,
+    command: 999,
+    line: 10_004,
+    comments: NONE,
+    settings: NONE,
+    entries: NONE,
+};
+const CRONIE_USER: Limits = Limits {
+    setting: 131_071,
+    command: NONE,
+    line: NONE,
+    comments: 32_768,
+    settings: 1000,
+    entries: 10_000,
+};
+const CRONIE_SYSTEM: Limits = Limits {
+    comments: NONE,
+    settings: NONE,
+    entries: NONE,
+    ..CRONIE_USER
+};
+
 pub fn read(name: &Rc<str>, content: &str, kind: Kind, defaults: &Defaults, found: &mut Found) {
     let mut own = Found::default();
     let mut reader = Reader {
         text: Text::new(name, content, &mut own.problems),
         kind,
         defaults,
+        limits: match (defaults.cron, kind) {
+            (System::Debian, _) => &DEBIAN,
+            (_, Kind::User) => &CRONIE_USER,
+            (_, Kind::System) => &CRONIE_SYSTEM,
+        },
         zone: None,
         delay: 0,
+        settings: 0,
+        entries: 0,
+        dropped: None,
         found: own,
     };
-    for (line, text) in (1..).zip(content.split_inclusive('\n')) {
-        reader.line(line, text);
-    }
+    reader.file(content);
     let mut read = reader.found;
-    if defaults.cron == System::Debian && read.findings.iter().any(|finding| finding.code.stops()) {
+    if let Some(reason) = reader.dropped {
         for job in &mut read.jobs {
-            job.idle = Some("cron ignores the whole file because of a mistake in it".to_owned());
+            job.idle = Some(reason.to_owned());
         }
     }
     found.jobs.append(&mut read.jobs);
@@ -48,22 +92,65 @@ struct Reader<'a> {
     text: Text<'a>,
     kind: Kind,
     defaults: &'a Defaults,
+    limits: &'static Limits,
     /// The zone in `CRON_TZ`, as far as the file was read.
     zone: Option<Rc<Zone>>,
     /// The number in `RANDOM_DELAY`, in minutes.
     delay: u64,
+    settings: usize,
+    entries: usize,
+    /// Why cron ignores the whole file.
+    dropped: Option<&'static str>,
     found: Found,
 }
 
-impl Reader<'_> {
-    fn line(&mut self, number: usize, text: &str) {
-        let content = text.trim_start_matches([' ', '\t']);
-        if content.trim_end().is_empty() || content.starts_with('#') {
-            return;
+const TOO_LONG: &str = "cron ignores the whole file because it is too long";
+const MISTAKE: &str = "cron ignores the whole file because of a mistake in it";
+
+impl<'a> Reader<'a> {
+    /// Walks through the text in the steps of cron. Only spaces, tabs and line
+    /// breaks are blank, and a zero byte ends a line without counting as one.
+    fn file(&mut self, content: &'a str) {
+        let mut rest = content;
+        let mut line = 1;
+        let mut passed = 0;
+        while !rest.is_empty() {
+            let start = rest.trim_start_matches([' ', '\t']);
+            if start.starts_with(['\n', '#']) {
+                let length = rest.find('\n').map_or(rest.len(), |end| end + 1);
+                passed += length;
+                rest = &rest[length..];
+                line += 1;
+            } else if start.is_empty() {
+                break;
+            } else {
+                passed += rest.len() - start.len() + 1;
+            }
+            if passed > self.limits.comments {
+                let limit = self.limits.comments;
+                self.drop_file(
+                    line,
+                    &format!("a comment is longer than {limit} characters"),
+                );
+                passed = 0;
+            }
+            if start.starts_with(['\n', '#']) {
+                continue;
+            }
+            passed = 0;
+            let end = start.find(['\n', '\0']);
+            self.line(line, &start[..end.unwrap_or(start.len())], end.is_some());
+            let after = end.map_or("", |end| &start[end..]);
+            line += usize::from(after.starts_with('\n'));
+            rest = after.get(1..).unwrap_or_default();
         }
+    }
+
+    fn line(&mut self, number: usize, line: &'a str, is_ended: bool) {
         let system = self.defaults.cron;
-        if !text.ends_with('\n') {
+        if !is_ended {
             let what = if system == System::Debian {
+                self.dropped = Some(MISTAKE);
                 "file"
             } else {
                 "line"
@@ -75,17 +162,45 @@ impl Reader<'_> {
             self.found
                 .note(&self.text, number, system, Code::Ignored, message);
         }
-        let line = content.trim_end_matches(['\n', '\r']);
-        match variable(line) {
-            Some((name, value)) => self.set(number, name, value),
-            None => self.entry(number, line),
+        let start = &line[..line.floor_char_boundary(self.limits.setting)];
+        if let Some((name, value)) = variable(start) {
+            self.settings += 1;
+            self.set(number, name, value);
+        } else {
+            self.entries += 1;
+            self.entry(number, line);
         }
-        if let Some(job) = self.found.jobs.last_mut()
+        if number >= self.limits.line && self.dropped != Some(TOO_LONG) {
+            self.drop_file(number, "it has more than 10000 lines");
+        } else if self.settings == self.limits.settings.saturating_add(1) {
+            self.drop_file(number, "it sets more than 1000 variables");
+        } else if self.entries == self.limits.entries.saturating_add(1) {
+            self.drop_file(number, "it has more than 10000 jobs");
+        }
+        if !is_ended
+            && let Some(job) = self.found.jobs.last_mut()
             && job.place.line == number
-            && !text.ends_with('\n')
         {
             job.idle = Some("cron ignores the line, because no line break follows".to_owned());
         }
+    }
+
+    /// Reports why cron ignores the whole file.
+    fn drop_file(&mut self, line: usize, reason: &str) {
+        self.dropped = Some(TOO_LONG);
+        let system = self.defaults.cron;
+        let message = format!("{} ignores the whole file, because {reason}", system.name());
+        self.found
+            .note(&self.text, line, system, Code::Ignored, message);
+    }
+
+    fn refuse(&mut self, line: usize, expression: &str, mistake: &str) {
+        if self.defaults.cron == System::Debian {
+            self.dropped = Some(MISTAKE);
+        }
+        let mistake = Refused(mistake.to_owned());
+        self.found
+            .refuse(&self.text, line, self.defaults.cron, expression, &mistake);
     }
 
     fn set(&mut self, line: usize, name: &str, value: &str) {
@@ -109,7 +224,7 @@ impl Reader<'_> {
                     .note(&self.text, line, system, Code::ZoneIgnored, message);
             }
             "RANDOM_DELAY" if cronie => {
-                let minutes = value.trim().parse().ok();
+                let minutes = value.parse().ok();
                 self.delay = minutes
                     .filter(|minutes| *minutes <= LONGEST_DELAY)
                     .unwrap_or(0);
@@ -139,31 +254,12 @@ impl Reader<'_> {
 
     fn entry(&mut self, line: usize, content: &str) {
         let system = self.defaults.cron;
-        let content = match content.strip_prefix('-') {
-            Some(rest) if system == System::Cronie => rest,
-            _ => content,
-        };
+        let hyphen = content
+            .strip_prefix('-')
+            .filter(|_| system == System::Cronie);
+        let content = hyphen.unwrap_or(content);
         let fields = if content.starts_with('@') { 1 } else { 5 };
         let (expression, command) = split_fields(content, fields);
-        let is_whole = match self.kind {
-            Kind::User => !command.is_empty(),
-            // Debian's cron starts an empty command when a space follows the user.
-            Kind::System if system == System::Debian => command.contains([' ', '\t']),
-            Kind::System => command.split_whitespace().count() > 1,
-        };
-        let mistake = if content.starts_with([' ', '\t']) {
-            Some("a space follows the hyphen")
-        } else if command.starts_with('*') {
-            Some("the command starts with *. Cron has five fields, and none for seconds")
-        } else if !is_whole {
-            Some(if self.kind == Kind::System {
-                "the user or the command is missing"
-            } else {
-                "the command is missing"
-            })
-        } else {
-            None
-        };
         let zone = self.zone.clone();
         let entry = Entry {
             system,
@@ -173,7 +269,11 @@ impl Reader<'_> {
             name: None,
         };
         let delay = self.delay * 60;
+        let before = self.found.jobs.len();
         let Some(job) = self.found.add(&self.text, entry, &self.defaults.zones) else {
+            if system == System::Debian {
+                self.dropped = Some(MISTAKE);
+            }
             return;
         };
         job.delay = delay;
@@ -182,13 +282,88 @@ impl Reader<'_> {
         {
             job.timing = Timing::CronElsewhere(cron.clone(), Rc::clone(&self.defaults.machine));
         }
+        let mistake = if hyphen.is_some_and(|rest| rest.starts_with([' ', '\t'])) {
+            Some("a space follows the hyphen".to_owned())
+        } else if hyphen.is_some() && self.kind == Kind::User && !self.is_of_root() {
+            Some("only a crontab of root or the system can have a hyphen there".to_owned())
+        } else {
+            self.mistake_in(command)
+        };
         if let Some(mistake) = mistake {
-            self.found.jobs.pop();
-            let mistake = Refused(mistake.to_owned());
+            self.found.jobs.truncate(before);
+            self.refuse(line, expression, &mistake);
+        } else if split_user(self.kind, command)
+            .1
+            .trim_matches(is_space)
+            .is_empty()
+        {
+            let message = format!("{} runs an empty command", system.name());
             self.found
-                .refuse(&self.text, line, system, expression, &mistake);
+                .note(&self.text, line, system, Code::NoCommand, message);
         }
     }
+
+    /// Whether the file is the crontab of root, by its name.
+    fn is_of_root(&self) -> bool {
+        let name = self.text.name.rsplit(['/', '\\']).next();
+        name == Some("root")
+    }
+
+    /// What is wrong with the text after the time.
+    fn mistake_in(&self, text: &str) -> Option<String> {
+        let debian = self.defaults.cron == System::Debian;
+        if text.starts_with('*') {
+            return Some(
+                "the command starts with *. Cron has five fields, and none for seconds".to_owned(),
+            );
+        }
+        let (user, command) = split_user(self.kind, text);
+        if self.kind == Kind::System {
+            // Debian's cron starts an empty command when a space follows the user.
+            let has_command = if debian {
+                text.len() > user.len()
+            } else {
+                !command.trim_start_matches([' ', '\t']).is_empty()
+            };
+            if user.is_empty() || !has_command {
+                return Some("the user or the command is missing".to_owned());
+            }
+            if !may_be_user(user) {
+                return Some(format!("{user:?} stands where the name of a user belongs"));
+            }
+        } else if text.is_empty() && !debian {
+            return Some("the command is missing".to_owned());
+        }
+        let limit = self.limits.command;
+        (length(command) >= limit)
+            .then(|| format!("the command is longer than {} characters", limit - 1))
+    }
+}
+
+/// Splits the text after the time into the user and the command.
+fn split_user(kind: Kind, text: &str) -> (&str, &str) {
+    match kind {
+        Kind::User => ("", text),
+        Kind::System => text.split_once([' ', '\t']).unwrap_or((text, "")),
+    }
+}
+
+/// Whether a user can have this name. Cron looks it up and does not start the
+/// job when there is no such user.
+fn may_be_user(name: &str) -> bool {
+    let is_wrong = |c: char| c.is_ascii_control() || "/:;,*?!#%&|=<>()[]{}\"'`".contains(c);
+    !name.contains(is_wrong)
+}
+
+/// The length in bytes. A byte that is not UTF-8 was replaced by a character of
+/// three.
+fn length(text: &str) -> usize {
+    text.len() - 2 * text.matches(char::REPLACEMENT_CHARACTER).count()
+}
+
+/// The characters that C takes for white space.
+fn is_space(character: char) -> bool {
+    matches!(character, ' ' | '\t'..='\r')
 }
 
 /// Splits a line after a number of fields.
@@ -208,11 +383,15 @@ fn variable(content: &str) -> Option<(&str, &str)> {
         Some((name, _)) if name.contains('=') => return None,
         Some(split) => split,
         None if content.starts_with(['"', '\'']) => return None,
-        None => content.split_at(content.find(|c: char| c == '=' || c.is_ascii_whitespace())?),
+        None => content.split_at(content.find(|c| c == '=' || is_space(c))?),
     };
-    let value = rest.trim_start().strip_prefix('=')?.trim();
+    let value = rest.trim_start_matches(is_space).strip_prefix('=')?;
+    let value = value.trim_matches(is_space);
     match quoted(value) {
-        Some((value, rest)) => rest.trim().is_empty().then_some((name, value)),
+        Some((value, rest)) => {
+            let ends = rest.trim_matches(is_space).is_empty();
+            ends.then_some((name, value))
+        }
         None if value.starts_with(['"', '\'']) => None,
         None => Some((name, value)),
     }

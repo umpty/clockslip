@@ -15,6 +15,8 @@ pub enum Code {
     Invalid,
     /// The system does not read the file, the line or a part of it
     Ignored,
+    /// The line has no command to run
+    NoCommand,
     /// No time comes that matches the schedule
     Never,
     /// A change of the clock makes the system skip a run
@@ -50,6 +52,7 @@ impl Code {
         match self {
             Self::Invalid => "invalid",
             Self::Ignored => "ignored",
+            Self::NoCommand => "no-command",
             Self::Never => "never",
             Self::DstSkipped => "dst-skipped",
             Self::DstRepeated => "dst-repeated",
