@@ -102,6 +102,21 @@ pub struct Entry<'a> {
 const MOST_JOBS: usize = 100_000;
 
 impl Found {
+    /// Adds what was found in another file.
+    pub fn append(&mut self, mut other: Self) {
+        let free = MOST_JOBS.saturating_sub(self.jobs.len());
+        if other.jobs.len() > free {
+            other.jobs.truncate(free);
+            other
+                .problems
+                .push(format!("there are more than {MOST_JOBS} schedules"));
+        }
+        self.jobs.append(&mut other.jobs);
+        self.findings.append(&mut other.findings);
+        self.problems.append(&mut other.problems);
+        self.skipped.append(&mut other.skipped);
+    }
+
     /// Adds a job, or the finding that its schedule is refused.
     pub fn add(&mut self, text: &Text, entry: Entry, zones: &Zones) -> Option<&mut Job> {
         if self.jobs.len() >= MOST_JOBS {

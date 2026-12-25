@@ -804,6 +804,108 @@ fn reports_an_empty_command() {
     );
 }
 
+/// What a timer says under `[Timer]`, whether a run can be told, and the finding
+/// that names the mistake.
+#[test]
+fn reports_timers_that_never_start() {
+    let refused = "invalid: systemd refuses it: nothing in it says when it runs";
+    let waits = "never: it never runs by itself: it waits for its unit";
+    let not_right = "OnCalendar=daily\nPersistent=maybe\nUnit=backup\nRandomizedDelaySec=1 hor";
+    for (settings, runs, said) in [
+        (
+            "OnCalender=daily",
+            false,
+            "no setting OnCalender in [Timer]. It is OnCalendar",
+        ),
+        ("OnCalender=daily", false, refused),
+        ("", false, refused),
+        ("OnCalendar=daily\nOnBootSec=", false, refused),
+        ("OnClockChange=no", false, refused),
+        (
+            "OnBootSec=5minz",
+            false,
+            "OnBootSec=5minz: systemd refuses it: \"5minz\" is not a",
+        ),
+        ("OnBootSec=1 fortnight", false, refused),
+        (
+            not_right,
+            true,
+            "RandomizedDelaySec=1 hor: systemd refuses it",
+        ),
+        (not_right, true, "\"maybe\" is neither yes nor no"),
+        (not_right, true, "\"backup\" is not the name of a unit"),
+        ("OnUnitActiveSec=5s", false, waits),
+        ("OnUnitInactiveSec=1h\nOnUnitActiveSec=1h", false, waits),
+        (
+            "OnBootSec=infinity",
+            false,
+            "never: it never runs: infinity",
+        ),
+        ("OnBootSec\nOnCalendar=daily", true, "it has no ="),
+        (
+            "[Install]\nOnCalendar=daily",
+            false,
+            "OnCalendar belongs in [Timer]",
+        ),
+        (
+            "[timer]\nOnCalendar=daily",
+            false,
+            "no section [timer] in a timer. It is [Timer]",
+        ),
+        (
+            "OnCalendar=daily\n[Install",
+            false,
+            "is not the name of a section",
+        ),
+    ] {
+        let folder = Folder::new(&[("a.timer", &format!("[Timer]\n{settings}\n"))]);
+        let run = folder.run(&["check"]);
+        assert_eq!(run.code, Some(1), "{settings}");
+        assert!(run.stdout.contains(said), "{settings}: {}", run.stdout);
+        let run = folder.run(&["next"]);
+        assert_eq!(
+            run.stdout.contains(":00 "),
+            runs,
+            "{settings}: {}",
+            run.stdout
+        );
+    }
+}
+
+#[test]
+fn accepts_timers_that_something_starts() {
+    let folder = Folder::new(&[
+        (
+            "a.timer",
+            "[Timer]\nOnBootSec=1 min 30s\nOnUnitActiveSec=5s\n",
+        ),
+        (
+            "b.timer",
+            "[Timer]\nOnActiveSec=.5h\nX-Own=1\n[X-More]\nx\n",
+        ),
+        (
+            "c.timer",
+            "[Timer]\nOnClockChange=yes\nOnTimezoneChange=on\n",
+        ),
+        (
+            "d.timer",
+            "; OnCalendar=soon\n[Timer]\n;OnCalendar=soon\n # x \\\nOnBootSec=%i\n",
+        ),
+        ("masked.timer", ""),
+        (
+            "a.timer.d/reset.conf",
+            "[Timer]\nOnBootSec=\nOnUnitActiveSec=1h\n",
+        ),
+        ("a.timer.d/unit.conf", "[Timer]\nPersistent=yes\n"),
+    ]);
+    let run = folder.run(&["check"]);
+    assert_eq!((run.code, run.stdout.as_str()), (Some(0), ""));
+    let run = folder.run(&["next"]);
+    for said in ["when the clock is set", "when the time zone changes"] {
+        assert!(run.stdout.contains(said), "{}", run.stdout);
+    }
+}
+
 /// Tried with systemd 257.13.
 #[test]
 fn reports_steps_of_months_that_older_versions_of_systemd_cannot_finish() {

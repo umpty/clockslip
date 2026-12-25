@@ -133,7 +133,7 @@ items:
 ";
 const TIMER: &str = "\
 [Unit]
-OnCalendar=never read
+Description=never read
 [Timer]
 OnCalendar=hourly
 OnBootSec=5min

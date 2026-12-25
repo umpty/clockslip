@@ -22,6 +22,7 @@ pub mod report;
 pub mod source;
 pub mod systemd;
 pub mod timer;
+pub mod unit;
 pub mod vixie;
 pub mod workflow;
 pub mod yaml;
