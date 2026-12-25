@@ -9,6 +9,8 @@ import re
 import subprocess
 import sys
 
+# Five years.
+AHEAD = 5 * 366 * 86400
 ZONES = [
     "Africa/Cairo", "America/New_York", "America/Santiago", "Asia/Beirut",
     "Australia/Lord_Howe", "Australia/Sydney", "Europe/Berlin", "Europe/London",
@@ -51,22 +53,31 @@ def ask(zone: str, start: int, text: str, count: int) -> tuple[bool, list[str]]:
     return "Infinite loop" not in result.stdout + result.stderr, found
 
 
+def instant(found: str) -> int:
+    """The seconds since 1970 of a run."""
+    time = datetime.datetime.strptime(found, "%Y-%m-%d %H:%M:%S")
+    return int(time.replace(tzinfo=datetime.timezone.utc).timestamp())
+
+
 def failure(zone: str, start: int, text: str) -> str:
-    """The run after which systemd gives up."""
-    good, bad = 0, 9000
-    if ask(zone, start, text, bad)[0]:
-        return ""
-    last = str(start)
+    """The run after which systemd gives up in the years ahead."""
+    good, bad = 0, 2000
+    while True:
+        fine, found = ask(zone, start, text, bad)
+        if not fine:
+            break
+        if len(found) < bad or instant(found[-1]) > start + AHEAD:
+            return ""
+        good, bad = bad, bad * 4
+    last = instant(ask(zone, start, text, good)[1][-1]) if good else start
     while bad - good > 1:
         middle = (good + bad) // 2
         fine, found = ask(zone, start, text, middle)
-        if not fine:
+        if fine:
+            good, last = middle, instant(found[-1])
+        else:
             bad = middle
-            continue
-        good = middle
-        time = datetime.datetime.strptime(found[-1], "%Y-%m-%d %H:%M:%S")
-        last = str(int(time.replace(tzinfo=datetime.timezone.utc).timestamp()))
-    return last
+    return str(last)
 
 
 def main() -> None:
