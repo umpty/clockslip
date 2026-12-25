@@ -86,7 +86,7 @@ fn season(job: &Job, zone: &Zone, summer: bool) -> Finding {
          part of the year. Write {} instead",
         zone.name()
     );
-    Finding::of(job, Code::ZoneUnknown, message)
+    Finding::of(job, Code::TimerStops, message)
 }
 
 /// Reports what Debian's cron reads over.
@@ -197,8 +197,11 @@ fn goes_on_in_next_hour(cron: &Cron) -> bool {
     hours & next_hours != 0
 }
 
-/// Says which run systemd loses after a step that goes on into the next day or
-/// month. That was repaired in version 263.
+/// What runs into a fault that systemd had until December 2026. A step that is
+/// repeated beyond the end of a day or month is carried over wrongly.
+const OLD_SYSTEMD: &str = "Versions of systemd from before December 2026";
+
+/// Says which run they lose.
 fn lost_by_old_systemd(unit: Unit, low: u32, step: u32) -> Option<String> {
     let highest = unit.highest();
     let end = low + (highest - low) / step.max(1) * step;
@@ -208,7 +211,11 @@ fn lost_by_old_systemd(unit: Unit, low: u32, step: u32) -> Option<String> {
         Unit::Hour => "the first run of every month".to_owned(),
         _ => return None,
     };
-    goes_on_past_first.then(|| format!(". Before version 263 systemd also skips {skipped}"))
+    goes_on_past_first.then(|| {
+        format!(
+            ". {OLD_SYSTEMD} also skip {skipped}, unless it is written as {low}..{highest}/{step}"
+        )
+    })
 }
 
 /// Says what is uneven about a step that is repeated up to the end of a unit.
@@ -272,14 +279,10 @@ fn check_expression(job: &Job, expression: &systemd::Expression, clock: &Clock) 
     let steps = systemd::units(expression)
         .into_iter()
         .find_map(|(unit, components)| {
-            let [component] = components.as_deref()? else {
-                return None;
-            };
-            let low = u32::try_from(component.start).ok()?;
-            let step = u32::try_from(component.repeat).ok()?;
-            let is_whole =
-                component.stop.is_none() && !(expression.from_end && unit == Unit::DayOfMonth);
-            let message = uneven(unit, low, step).filter(|_| is_whole && low < step.max(2))?;
+            let (low, step) = systemd::open_step(components)?;
+            let (low, step) = (u32::try_from(low).ok()?, u32::try_from(step).ok()?);
+            let from_end = expression.from_end && unit == Unit::DayOfMonth;
+            let message = uneven(unit, low, step).filter(|_| !from_end && low < step.max(2))?;
             let lost = lost_by_old_systemd(unit, low, step).unwrap_or_default();
             Some(message + &lost)
         });

@@ -1,11 +1,11 @@
 //! Finds the runs that a change of the clock drops or doubles.
 
-use super::minutes;
+use super::{OLD_SYSTEMD, minutes};
 use crate::civil::{DAY, Date, HOUR, MINUTE};
 use crate::engine::{Calendar, LeftOut, Repeated};
 use crate::finding::{Code, Finding};
 use crate::job::{Job, Timing};
-use crate::systemd::Clock;
+use crate::systemd::{self, Clock};
 use crate::zone::Zone;
 use crate::{github, vixie};
 
@@ -36,17 +36,45 @@ pub(super) fn check(job: &Job, after: i64) -> Vec<Finding> {
     let mut findings: Vec<Finding> = Vec::new();
     let near = |change: &i64| (after..after + AHEAD).contains(change);
     for change in changes(job).into_iter().filter(near) {
-        for surprise in surprises(job, change) {
-            let finding = describe(job, &surprise);
+        let surprises = surprises(job, change).into_iter();
+        let found = surprises.map(|surprise| describe(job, &surprise));
+        for finding in found.chain(stopped(job, change)) {
             if findings.iter().all(|known| known.code != finding.code) {
                 findings.push(finding);
             }
         }
-        if findings.len() == 2 {
-            break;
-        }
     }
     findings
+}
+
+/// Reports a timer that older versions of systemd stop in the night before the
+/// clock goes forward. The hour after the last one of the day is carried over to
+/// a time after the jump, and from there the search runs in a circle.
+fn stopped(job: &Job, change: i64) -> Option<Finding> {
+    let Timing::Systemd(expression, _) = &job.timing else {
+        return None;
+    };
+    let (first, step) = systemd::open_step(&expression.hour)?;
+    let position = job.zone.span_at(change);
+    let spans = &job.zone.spans()[position - 1..];
+    let (before, after) = (spans[0].local_end(), spans[1].local_start());
+    let midnight = Date::of(before).midnight();
+    let last = first + (23 - first) / step * step;
+    let carried = midnight + (last + step - 24) * HOUR;
+    // A jump within the hour does not send the search back.
+    let same_hour = carried < after && (carried + after - before) / HOUR == carried / HOUR;
+    if after < before || last == 23 || carried < before || same_hour {
+        return None;
+    }
+    let runs_last = expression.next(midnight - DAY + last * HOUR, midnight);
+    runs_last?;
+    let zone = job.zone.name();
+    let date = date(before);
+    let message = format!(
+        "{OLD_SYSTEMD} stop this timer in the night to {date}, when the clock in {zone} goes \
+         forward, until it is started again. Write {first}..23/{step} for the hour"
+    );
+    Some(Finding::of(job, Code::TimerStops, message).at(change, &job.zone))
 }
 
 /// The instants at which a clock changes that matters to the job.
@@ -213,15 +241,17 @@ fn describe(job: &Job, surprise: &Surprise) -> Finding {
 
 /// The time and the date of a surprise.
 fn shown(surprise: &Surprise) -> String {
-    let date = Date::of(surprise.time);
     let minutes = surprise.time.rem_euclid(DAY) / MINUTE;
     format!(
-        "{:02}:{:02}{} on {}-{:02}-{:02}",
+        "{:02}:{:02}{} on {}",
         minutes / 60,
         minutes % 60,
         if surprise.more { " and later" } else { "" },
-        date.year,
-        date.month,
-        date.day
+        date(surprise.time)
     )
+}
+
+fn date(local: i64) -> String {
+    let date = Date::of(local);
+    format!("{}-{:02}-{:02}", date.year, date.month, date.day)
 }

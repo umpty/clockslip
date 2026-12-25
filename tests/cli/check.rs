@@ -250,13 +250,13 @@ fn reports_steps_that_do_not_divide_evenly() {
             "systemd",
             "*:0/7 UTC",
             &["uneven-step"],
-            "263 systemd also skips 00:00 every day",
+            "also skip 00:00 every day, unless it is written as 0..59/7",
         ),
         (
             "systemd",
             "1/7:30 UTC",
             &["uneven-step"],
-            "the first run of every month",
+            "the first run of every month, unless it is written as 1..23/7",
         ),
         (
             "systemd",
@@ -368,9 +368,9 @@ fn reports_a_timer_that_ends_with_the_season() {
         findings(&[&["-e", schedule][..], &zone].concat())
     };
     let (codes, text) = berlin("05:00 CET");
-    assert_eq!(codes, ["zone-unknown"]);
+    assert_eq!(codes, ["timer-stops"]);
     assert!(text.contains("Write Europe/Berlin instead"), "{text}");
-    assert_eq!(berlin("05:00 CEST").0, ["zone-unknown"]);
+    assert_eq!(berlin("05:00 CEST").0, ["timer-stops"]);
 }
 
 #[test]
@@ -679,4 +679,35 @@ spec:
         run.stderr
     );
     assert_eq!(run.stderr, "clockslip: 2 schedules, 0 findings\n");
+}
+
+/// Tried with systemd 255 and 257, which cannot work out the next run then.
+#[test]
+fn reports_timers_that_older_versions_of_systemd_stop() {
+    let ask = |zone: &str, schedule: &str| {
+        let (codes, text) = findings(&["-e", schedule, "--system", "systemd", "--timezone", zone]);
+        let stops = codes.contains(&"timer-stops".to_owned());
+        assert!(!stops || text.contains('/'), "{text}");
+        stops
+    };
+    for (schedule, berlin, london, santiago) in [
+        ("0/5:00", false, true, true),
+        ("0/7:00", true, true, true),
+        ("1/5:30", true, true, true),
+        ("3/4:00", false, false, false),
+        ("1/3:00", false, true, true),
+        ("0/6:00", false, false, true),
+        ("0..23/7:00", false, false, false),
+        ("Mon 0/7:00", false, false, false),
+        ("Sat 0/7:00", true, true, true),
+    ] {
+        assert_eq!(ask("Europe/Berlin", schedule), berlin, "Berlin {schedule}");
+        assert_eq!(ask("Europe/London", schedule), london, "London {schedule}");
+        assert!(!ask("Australia/Lord_Howe", "6/4:00"));
+        assert_eq!(
+            ask("America/Santiago", schedule),
+            santiago,
+            "Santiago {schedule}"
+        );
+    }
 }

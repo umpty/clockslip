@@ -371,6 +371,16 @@ pub fn bits(components: &[Component]) -> u64 {
         .fold(0, |set, value| set | 1 << value)
 }
 
+/// The step that a unit is repeated with up to its end: the first value and the
+/// step.
+pub fn open_step(components: &Components) -> Option<(i64, i64)> {
+    let [component] = components.as_deref()? else {
+        return None;
+    };
+    let Component { start, repeat, .. } = *component;
+    (component.stop.is_none() && repeat > 0).then_some((start, repeat))
+}
+
 /// The unit of cron that matches a part of the expression, to compare steps.
 pub fn units(expression: &Expression) -> [(Unit, &Components); 4] {
     [
