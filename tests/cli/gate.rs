@@ -420,7 +420,30 @@ items:
         "a.yaml",
         (deep + "<<: [*a59, *a58]\nkind: CronJob\n").as_bytes(),
     );
-    assert_eq!(folder.run(&["check", "-q"]).code, Some(0));
+    let run = folder.run(&["check", "-q"]);
+    assert_eq!(run.code, Some(3));
+    assert!(
+        run.stderr.contains("more than a million entries"),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
+fn a_large_map_is_not_read_again_and_again() {
+    let keys: Vec<String> = (0..100_000).map(|key| format!("k{key}: 1")).collect();
+    for item in ["*b", "{<<: *b, kind: CronJob, apiVersion: batch/v1}"] {
+        let items = format!("- {item}\n").repeat(30_000);
+        let list = format!(
+            "big: &b {{kind: CronJob, {}}}\nitems:\n{items}",
+            keys.join(",")
+        );
+        let folder = Folder::new(&[("a.yaml", &list)]);
+        let start = std::time::Instant::now();
+        let run = folder.run(&["check", "-q"]);
+        assert_eq!(run.code, Some(3), "{item}");
+        assert!(start.elapsed().as_secs() < 60, "{item}");
+    }
 }
 
 #[test]
@@ -450,6 +473,10 @@ fn knows_the_exact_limits() {
     assert_eq!(delay("1441"), (Some(0), true));
     assert_eq!(delay("-5"), (Some(0), true));
     assert_eq!(delay("7m"), (Some(420), false));
+
+    let long = "\n".repeat(10_010) + &"61 5 * * * x\n".repeat(3);
+    let run = Folder::new(&[("crontab", &long)]).run(&["check", "-q", "crontab"]);
+    assert_eq!(run.stdout.matches("more than 10000 lines").count(), 1);
 
     // Eight days from the first of January at noon.
     let together = |day| {

@@ -153,7 +153,7 @@ fn a_timer_with_a_run_in_each_microsecond_is_checked() {
 #[test]
 fn a_manifest_that_repeats_itself_is_cut_off() {
     let job = "&a {apiVersion: batch/v1, kind: CronJob, spec: {schedule: 1 2 * * *}}";
-    let content = format!("items: [{job}{}]", ",*a".repeat(200_000));
+    let content = format!("items: [{job}{}]", ",*a".repeat(120_000));
     let found = read_all(&content, System::Debian);
     assert_eq!(found.jobs.len(), 100_000);
     assert!(

@@ -5,6 +5,9 @@ const FURTHEST: usize = 2;
 
 /// Whether a word is another one with a mistake or two, or with other capitals.
 pub fn is_near(word: &str, other: &str) -> bool {
+    if word.len().abs_diff(other.len()) > 4 * FURTHEST {
+        return false;
+    }
     distance(&word.to_ascii_lowercase(), &other.to_ascii_lowercase()) <= FURTHEST
 }
 

@@ -49,7 +49,7 @@ Rust: it ships as one binary to people without a toolchain, reads untrusted text
 - Other notations: Quartz, AWS, BusyBox, the BSDs, launchd, Jenkins, GitLab.
 - Explaining a schedule in words, converting one notation into another, editing files.
 - The commands of the jobs: whether they exist, their environment, their output. The commands are not shown either, because they can hold passwords.
-- Whether a job did run, is enabled, or has a file with the right owner.
+- Whether a job did run, is enabled, or has a file with the right owner. Whether the user of a job exists.
 - Merging a timer with the files that change it. Each file is read by itself.
 - Suggesting better times.
 
@@ -74,7 +74,7 @@ On the reference machine, an Apple M4 Max. `cargo bench` runs the measurements.
 | Arguments | Parsed into types before anything is read. Times outside 2000 to 2099 and more than 10,000 runs are refused |
 | Directories | `.git` and `node_modules` are not entered. Links are followed to regular files in `cron.d`, as cron does, which can lead out of the directory. Of other links only the names are shown. Devices, pipes and sockets are not opened, except those below `/dev` and `/proc` that are named |
 | Files and standard input | At most 8 MiB each, and 100,000 schedules in one run. Any bytes |
-| YAML | At most 100 levels deep. An alias points to a node and is never copied, so a file cannot unfold into a larger one. At most 100 maps are merged into one |
+| YAML | At most 100 levels deep. An alias points to a node and is never copied, so a file cannot unfold into a larger one. Aliases that stand for more than a million entries are refused |
 | Schedules | Numbers are bounded before they are used. The work for one is bounded by the minutes looked at, also for a timer with a run in each microsecond |
 | Text from files in the output | Control characters and characters that change the direction of text are escaped, exact in JSON |
 | Time zone names | Looked up in the list of the database, never used as a path |
@@ -85,7 +85,7 @@ Nothing is written, and nothing is sent.
 
 - **Debian's rules by default.** What a crontab is for cannot be seen in it. Guessing from the machine would give another answer in CI than on the server. So the default is the most common one, and `--cron cronie` is the other.
 - **UTC for a CronJob without a time zone.** Kubernetes takes the zone of its controller manager, which is UTC in nearly every cluster. `--timezone` changes it.
-- **The time zone database of the machine**, and the one in the program where there is none, as on Windows. Rules change several times a year, and the packages of the system follow sooner than a release of this program.
+- **The time zone database of the machine**, and the one in the program for names that the machine does not have, as all of them on Windows and old ones on Debian 13. Rules change several times a year, and the packages of the system follow sooner than a release of this program.
 - **Advice does not fail the check.** 16 public repositories with scheduled workflows were tried, and most findings were about the start of the hour. A check that always fails is turned off. So a kind is advice when the schedule does what it says and only could be better, and everything else fails. There are no other levels, and `--strict` makes both the same. What is meant is permitted by name, in the file, next to the schedule.
 - **What is left out is named and does not fail the check.** A template cannot be read before it is filled in, and a repository with a chart has many. The same file fails when it is named, because then it was meant.
 - **A job that cron makes up for is not a finding.** `30 2 * * *` runs at 03:00 once a year. That is what most people want.

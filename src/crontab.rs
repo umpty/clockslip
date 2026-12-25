@@ -156,7 +156,7 @@ impl<'a> Reader<'a> {
         let system = self.defaults.cron;
         if !is_ended {
             let what = if system == System::Debian {
-                self.dropped = Some(MISTAKE);
+                self.dropped.get_or_insert(MISTAKE);
                 "file"
             } else {
                 "line"
@@ -202,7 +202,7 @@ impl<'a> Reader<'a> {
 
     fn refuse(&mut self, line: usize, expression: &str, mistake: &str) {
         if self.defaults.cron == System::Debian {
-            self.dropped = Some(MISTAKE);
+            self.dropped.get_or_insert(MISTAKE);
         }
         let mistake = Refused(mistake.to_owned());
         self.found
@@ -288,7 +288,7 @@ impl<'a> Reader<'a> {
         let before = self.found.jobs.len();
         let Some(job) = self.found.add(&self.text, entry, &self.defaults.zones) else {
             if system == System::Debian {
-                self.dropped = Some(MISTAKE);
+                self.dropped.get_or_insert(MISTAKE);
             }
             return;
         };

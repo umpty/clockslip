@@ -188,7 +188,8 @@ impl Zones {
         }
     }
 
-    /// Finds a zone by its exact name. The systems read a file of this name,
+    /// Finds a zone by its exact name. Some systems leave out old names, and the
+    /// answer has to be the same on every machine, so these come from the program. The systems read a file of this name,
     /// so another case is another name to them.
     pub fn find(&self, name: &str) -> Result<Rc<Zone>, UnknownZone> {
         self.found
@@ -200,7 +201,8 @@ impl Zones {
 
     fn read(&self, name: &str) -> Result<Rc<Zone>, UnknownZone> {
         let unknown = |spelling| Err(UnknownZone { spelling });
-        let Ok(zone) = self.database.get(name) else {
+        let zone = self.database.get(name);
+        let Ok(zone) = zone.or_else(|_| TimeZoneDatabase::bundled().get(name)) else {
             return unknown(None);
         };
         match zone.iana_name() {
@@ -245,6 +247,14 @@ mod tests {
             zones.find("Mars/Base").unwrap_err(),
             UnknownZone { spelling: None }
         );
+    }
+
+    #[test]
+    fn a_name_that_the_machine_leaves_out_is_known() {
+        let zones = Zones::new(TimeZoneDatabase::none());
+        let zone = zones.find("US/Eastern").unwrap();
+        assert_eq!(zone.name(), "US/Eastern");
+        assert!(zones.find("Mars/Base").is_err());
     }
 
     #[test]
