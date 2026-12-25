@@ -1,0 +1,13 @@
+---
+source: tests/cli/check.rs
+expression: run.stdout + &run.stderr
+---
+.github/workflows/a.yml:4: invalid: GitHub refuses it: there is no time zone "europe/berlin". It is Europe/Berlin
+.github/workflows/a.yml:5: invalid: GitHub refuses it: an entry has cron and timezone, not "corn"
+.github/workflows/a.yml:6: invalid: GitHub refuses it: cron is missing
+.github/workflows/b.yml:2: invalid: GitHub refuses it: schedule has to be a list of entries with cron
+jobs.yaml:3: short-deadline: 17 5 * * *: startingDeadlineSeconds is 5. Kubernetes looks for work every 10 seconds and can miss runs with less
+jobs.yaml:9: invalid: 17 5 * * *: Kubernetes refuses it: there is no time zone "Europe/Amsterdm"
+jobs.yaml:13: invalid: 17 5 * * *: Kubernetes refuses it: timeZone has to be a name such as Etc/UTC
+jobs.yaml:15: invalid: Kubernetes refuses it: spec.schedule is missing
+clockslip: 1 schedule, 8 findings

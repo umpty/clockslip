@@ -1,15 +1,28 @@
 #![forbid(unsafe_code)]
 
-pub fn greet(name: &str) -> String {
-    format!("hello, {name}")
-}
+//! Tells when scheduled jobs run, the way the system that starts them does.
+//!
+//! [`source`] finds files and hands them to the reader of their format. Each
+//! schedule becomes a [`job::Job`], whose runs come from [`engine`] or, for
+//! Kubernetes, from [`kubernetes`]. Only [`cli`] prints.
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn greets() {
-        assert_eq!(greet("world"), "hello, world");
-    }
-}
+pub mod check;
+pub mod civil;
+pub mod cli;
+pub mod cron;
+pub mod crontab;
+pub mod engine;
+pub mod finding;
+pub mod found;
+pub mod github;
+pub mod job;
+pub mod kubernetes;
+pub mod manifest;
+pub mod report;
+pub mod source;
+pub mod systemd;
+pub mod timer;
+pub mod vixie;
+pub mod workflow;
+pub mod yaml;
+pub mod zone;

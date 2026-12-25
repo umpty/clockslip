@@ -1,0 +1,5 @@
+FROM golang:alpine
+WORKDIR /source
+COPY kubernetes.go main.go
+RUN apk add --quiet tzdata && go mod init compare && go get -u=patch github.com/robfig/cron/v3@v3.0.1 && go build -o /answer main.go
+CMD ["/answer"]

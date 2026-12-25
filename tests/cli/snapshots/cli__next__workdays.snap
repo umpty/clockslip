@@ -1,0 +1,9 @@
+---
+source: tests/cli/next.rs
+expression: run.stdout
+---
+Fri 2027-01-01 04:30 +01:00  Europe/Berlin  in 4 hours  30 4 * * 1-5  Debian's cron
+Mon 2027-01-04 04:30 +01:00  Europe/Berlin  in 3 days   30 4 * * 1-5  Debian's cron
+Tue 2027-01-05 04:30 +01:00  Europe/Berlin  in 4 days   30 4 * * 1-5  Debian's cron
+Wed 2027-01-06 04:30 +01:00  Europe/Berlin  in 5 days   30 4 * * 1-5  Debian's cron
+Thu 2027-01-07 04:30 +01:00  Europe/Berlin  in 6 days   30 4 * * 1-5  Debian's cron

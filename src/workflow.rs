@@ -1,0 +1,73 @@
+//! The schedules in workflows of GitHub Actions.
+
+use std::rc::Rc;
+
+use crate::cron::Refused;
+use crate::found::{Defaults, Entry, Found, Text};
+use crate::job::System;
+use crate::yaml::{self, Broken, Node};
+
+pub fn read(
+    name: &Rc<str>,
+    content: &str,
+    defaults: &Defaults,
+    found: &mut Found,
+) -> Result<(), Broken> {
+    let text = Text::new(name, content, &mut found.problems);
+    for document in yaml::read(content)? {
+        let title = document.get("name").and_then(|name| name.text());
+        let schedule = document.get("on").and_then(|on| on.get("schedule"));
+        let Some(schedule) = schedule else { continue };
+        let Some(entries) = schedule.list() else {
+            let wrong = Refused("schedule has to be a list of entries with cron".to_owned());
+            found.refuse(&text, schedule.line, System::GitHub, "", &wrong);
+            continue;
+        };
+        for entry in entries {
+            if let Err((line, refused)) = add(entry, title, &text, defaults, found) {
+                found.refuse(&text, line, System::GitHub, "", &refused);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn add(
+    entry: &Node,
+    title: Option<&str>,
+    text: &Text,
+    defaults: &Defaults,
+    found: &mut Found,
+) -> Result<(), (usize, Refused)> {
+    let unknown = |(name, _): &&(Rc<Node>, Rc<Node>)| {
+        !matches!(name.text(), Some("cron" | "timezone" | "<<"))
+    };
+    if let Some((name, _)) = entry.entries().iter().find(unknown) {
+        let name_text = name.text().unwrap_or_default();
+        let reason = format!("an entry has cron and timezone, not {name_text:?}");
+        return Err((name.line, Refused(reason)));
+    }
+    let cron = entry
+        .get("cron")
+        .and_then(|node| Some((node, node.text()?)));
+    let Some((cron, expression)) = cron else {
+        return Err((entry.line, Refused("cron is missing".to_owned())));
+    };
+    let zone = match entry.get("timezone") {
+        None => Rc::clone(&defaults.utc),
+        Some(node) => {
+            let name = node.text().unwrap_or_default();
+            let found = defaults.zones.find(name);
+            found.map_err(|unknown| (node.line, Refused(unknown.describe(name))))?
+        }
+    };
+    let entry = Entry {
+        system: System::GitHub,
+        expression,
+        zone: &zone,
+        line: cron.line,
+        name: title.map(str::to_owned),
+    };
+    found.add(text, entry, &defaults.zones);
+    Ok(())
+}

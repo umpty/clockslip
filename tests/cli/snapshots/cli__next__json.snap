@@ -1,0 +1,9 @@
+---
+source: tests/cli/next.rs
+expression: run.stdout
+---
+{"file":"etc/cron.d/backup","line":3,"name":null,"system":"debian","expression":"@reboot","timezone":"Europe/Berlin","runs":[],"when":"at boot","random_delay":0}
+{"file":"etc/cron.d/backup","line":4,"name":null,"system":"debian","expression":"0 3 * * *","timezone":"Europe/Berlin","runs":[{"at":"2027-01-02T03:00:00+01:00","planned":"2027-01-02T03:00:00","kind":"on-time"}],"when":null,"random_delay":0}
+{"file":"deploy/jobs.yaml","line":8,"name":"report","system":"kubernetes","expression":"@daily","timezone":"Asia/Tokyo","runs":[{"at":"2027-01-02T00:00:00+09:00","planned":"2027-01-02T00:00:00","kind":"on-time"}],"when":null,"random_delay":0}
+{"file":"deploy/jobs.yaml","line":8,"name":"asleep","system":"kubernetes","expression":"@daily","timezone":"Asia/Tokyo","runs":[],"when":"suspended","random_delay":0}
+{"file":"deploy/jobs.yaml","line":19,"name":"often","system":"kubernetes","expression":"@every 1h30m","timezone":"UTC","runs":[],"when":"1h30m after the run before","random_delay":0}

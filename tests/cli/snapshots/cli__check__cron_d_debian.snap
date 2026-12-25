@@ -1,0 +1,8 @@
+---
+source: tests/cli/check.rs
+expression: run.stdout + &run.stderr
+---
+cron.d/backup.sh:1: ignored: Debian's cron does not read this file. A name in cron.d has only letters, digits, - and _
+cron.d/no-user:1: invalid: 17 5 * * *: Debian's cron refuses it: the user or the command is missing
+cron.d/old.rpmsave:1: ignored: Debian's cron does not read this file. A name in cron.d has only letters, digits, - and _
+clockslip: 3 schedules, 3 findings
