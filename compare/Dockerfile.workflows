@@ -1,0 +1,6 @@
+FROM node:alpine
+WORKDIR /source
+RUN npm install --silent @actions/workflow-parser@0.3.62 esbuild
+COPY workflows.mjs .
+RUN npx esbuild workflows.mjs --bundle --platform=node --format=cjs --log-level=error --outfile=/answer.cjs
+CMD ["node", "/answer.cjs"]

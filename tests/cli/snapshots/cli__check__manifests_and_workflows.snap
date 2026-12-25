@@ -10,4 +10,4 @@ jobs.yaml:3: short-deadline: 17 5 * * *: startingDeadlineSeconds is 5. Kubernete
 jobs.yaml:9: invalid: 17 5 * * *: Kubernetes refuses it: there is no time zone "Europe/Amsterdm"
 jobs.yaml:13: invalid: 17 5 * * *: Kubernetes refuses it: timeZone has to be a name such as Etc/UTC
 clockslip: jobs.yaml:15: left out, because it has no schedule. A patch for a CronJob can be like that
-clockslip: 1 schedule, 7 findings
+clockslip: 3 schedules, 7 findings

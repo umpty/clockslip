@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use granit_parser::{Event, Parser};
+use granit_parser::{Event, Parser, ScalarStyle};
 
 /// A document that is nested deeper is refused.
 const DEEPEST: usize = 100;
@@ -15,6 +15,8 @@ const MOST_MERGED: usize = 100;
 #[derive(Debug, Clone)]
 pub struct Node {
     pub line: usize,
+    /// Whether the value is written without quotes, and so can be a number.
+    pub plain: bool,
     pub value: Value,
 }
 
@@ -33,6 +35,45 @@ impl Node {
         }
     }
 
+    pub fn is_null(&self) -> bool {
+        self.plain && matches!(self.text(), Some("" | "~" | "null" | "Null" | "NULL"))
+    }
+
+    /// Reads the words of YAML 1.1, as Kubernetes does.
+    pub fn boolean(&self) -> Option<bool> {
+        let text = self.text().filter(|_| self.plain)?;
+        let is_one_of = |words: [&str; 4]| {
+            let capital = |word: &str| word[..1].to_uppercase() + &word[1..];
+            let mut words = words.into_iter();
+            words.any(|word| [word, &capital(word), &word.to_uppercase()].contains(&text))
+        };
+        if is_one_of(["y", "yes", "true", "on"]) {
+            Some(true)
+        } else {
+            is_one_of(["n", "no", "false", "off"]).then_some(false)
+        }
+    }
+
+    /// Reads a whole number, also in other notations such as `1e2`.
+    pub fn integer(&self) -> Option<i64> {
+        let text = self.text().filter(|_| self.plain)?;
+        let digits = text.strip_prefix(['-', '+']).unwrap_or(text);
+        if !digits.starts_with(|c: char| c.is_ascii_digit() || c == '.') {
+            return None;
+        }
+        if let Some(digits) = digits.strip_prefix("0x") {
+            let value = i64::from_str_radix(digits, 16).ok()?;
+            return Some(if text.starts_with('-') { -value } else { value });
+        }
+        let exact = text.replace('_', "").parse().ok();
+        exact.or_else(|| {
+            let value: f64 = text.parse().ok()?;
+            let is_whole = value.fract() == 0.0 && value.abs() < 1e15;
+            #[expect(clippy::cast_possible_truncation, reason = "it is whole and small")]
+            is_whole.then_some(value as i64)
+        })
+    }
+
     pub fn list(&self) -> Option<&[Rc<Self>]> {
         match &self.value {
             Value::List(items) => Some(items),
@@ -47,25 +88,32 @@ impl Node {
         }
     }
 
-    /// The value of a key, also of one that `<<` merges in.
+    /// The value of a key, by the name that is written there.
+    pub fn own(&self, key: &str) -> Option<&Rc<Self>> {
+        let mut entries = self.entries().iter();
+        let found = entries.find(|(name, _)| name.text() == Some(key));
+        found.map(|(_, value)| value)
+    }
+
+    /// The value of a key as Kubernetes reads it. What comes later wins, also
+    /// what `<<` merges in there.
     pub fn get(&self, key: &str) -> Option<&Rc<Self>> {
         let mut left = MOST_MERGED;
         self.find(key, &mut left)
     }
 
     fn find(&self, key: &str, left: &mut usize) -> Option<&Rc<Self>> {
-        let entries = self.entries();
-        let own = |key: &str| {
-            let mut found = entries.iter().filter(|(name, _)| name.text() == Some(key));
-            found.next().map(|(_, value)| value)
-        };
-        own(key).or_else(|| {
-            let merged = own("<<")?;
-            let maps = merged.list().unwrap_or(std::slice::from_ref(merged));
-            maps.iter().find_map(|map| {
-                *left = left.checked_sub(1)?;
-                map.find(key, left)
-            })
+        let mut entries = self.entries().iter().rev();
+        entries.find_map(|(name, value)| match name.text() {
+            Some(name) if name == key => Some(value),
+            Some("<<") => {
+                let maps = value.list().unwrap_or(std::slice::from_ref(value));
+                maps.iter().find_map(|map| {
+                    *left = left.checked_sub(1)?;
+                    map.find(key, left)
+                })
+            }
+            _ => None,
         })
     }
 }
@@ -97,6 +145,7 @@ impl Open {
         };
         Node {
             line: self.line,
+            plain: false,
             value,
         }
     }
@@ -117,10 +166,12 @@ pub fn read(content: &str) -> Result<Vec<Rc<Node>>, Broken> {
             Event::Scalar {
                 value: text,
                 anchor_id: anchor,
+                style,
                 ..
             } => {
                 let value = Value::Text(text.into_owned());
-                (anchor, Rc::new(Node { line, value }))
+                let plain = matches!(style, ScalarStyle::Plain { .. });
+                (anchor, Rc::new(Node { line, plain, value }))
             }
             Event::Alias {
                 anchor_id: anchor, ..
@@ -128,6 +179,7 @@ pub fn read(content: &str) -> Result<Vec<Rc<Node>>, Broken> {
                 let nothing = || {
                     Rc::new(Node {
                         line,
+                        plain: true,
                         value: Value::Text(String::new()),
                     })
                 };

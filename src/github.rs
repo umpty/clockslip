@@ -16,6 +16,9 @@ pub fn read(text: &str) -> Result<Cron, Refused> {
             "GitHub does not know the short forms that start with @".to_owned(),
         ));
     }
+    if text.starts_with(' ') || text.ends_with(' ') {
+        return Err(Refused("a space stands before or after it".to_owned()));
+    }
     let fields: Vec<&str> = text.split(' ').filter(|field| !field.is_empty()).collect();
     let fields = <[&str; 5]>::try_from(fields)
         .map_err(|fields| Refused(format!("it has {} instead of five fields", fields.len())))?;

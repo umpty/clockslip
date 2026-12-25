@@ -5,11 +5,12 @@ use std::rc::Rc;
 
 use clockslip::civil::{DAY, SECOND};
 use clockslip::crontab::{self, Kind};
-use clockslip::finding::Finding;
+use clockslip::finding::{Code, Finding};
 use clockslip::found::{Defaults, Found};
 use clockslip::job::System;
+use clockslip::yaml::Broken;
 use clockslip::zone::{Zone, Zones};
-use clockslip::{systemd, timer};
+use clockslip::{manifest, systemd, timer, workflow};
 
 use crate::answers::answers;
 
@@ -139,6 +140,57 @@ fn agrees_with_systemd_timers() {
     );
     assert!(answers.lines().count() > 100, "too few answers");
     wrong.sort_by_key(String::len);
+    wrong.truncate(SHOWN);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The `CronJob`s that the API server of Kubernetes refuses.
+#[test]
+fn agrees_with_manifests() {
+    refuses_the_same("manifests.txt", manifest::read);
+}
+
+/// The workflows in which the parser of GitHub's language server finds mistakes.
+#[test]
+fn agrees_with_workflows() {
+    refuses_the_same("workflows.txt", workflow::read);
+}
+
+type Read = fn(&Rc<str>, &str, &Defaults, &mut Found) -> Result<(), Broken>;
+
+fn refuses_the_same(file: &str, read: Read) {
+    let answers = answers(file);
+    let mut wrong = Vec::new();
+    for line in answers.lines() {
+        let (content, refused) = line.split_once('\t').expect("two fields");
+        let content = String::from_utf8(from_hex(content)).expect("it is UTF-8");
+        let mut found = Found {
+            named: true,
+            ..Found::default()
+        };
+        let result = read(
+            &Rc::from("file"),
+            &content,
+            &defaults(System::Debian),
+            &mut found,
+        );
+        let refusals = found.findings.iter();
+        let refusals = refusals.filter(|finding| finding.code == Code::Invalid);
+        let own: Vec<&str> = refusals.map(|finding| finding.message.as_str()).collect();
+        if (own.is_empty() && result.is_ok()) != refused.is_empty() {
+            wrong.push(format!(
+                "{content}\n  refused: {refused}, but we say {own:?} {result:?}"
+            ));
+        }
+    }
+    println!(
+        "{file}: {} of {} differ",
+        wrong.len(),
+        answers.lines().count()
+    );
+    assert!(answers.lines().count() > 100, "too few answers");
+    wrong.sort_by_key(String::len);
+    wrong.dedup();
     wrong.truncate(SHOWN);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

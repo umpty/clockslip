@@ -6,29 +6,32 @@
 #        compare/run --record [comparison]
 #
 # The runs: debian, cronie, systemd, kubernetes.
-# What is accepted: debian-crontabs, cronie-crontabs, systemd-timers.
+# What is accepted: debian-crontabs, cronie-crontabs, systemd-timers, manifests,
+# workflows.
 # The timers that systemd from before December 2026 ends: old-systemd.
 #
 # With --record the answers in tests/answers are written again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-comparisons='debian cronie systemd kubernetes debian-crontabs cronie-crontabs systemd-timers old-systemd'
+comparisons='debian cronie systemd kubernetes debian-crontabs cronie-crontabs systemd-timers old-systemd manifests workflows'
 
 answers() {
-  local name=$1 number=$(($2 / 4)) seed=$(($3 * 4)) directory=$4 part system script='' version=''
+  local name=$1 number=$(($2 / 4)) seed=$(($3 * 4)) directory=$4 part system script=() version=''
   case $name in
-    *-crontabs) system=${name%-crontabs} script=/crontabs.py ;;
-    systemd-timers) system=systemd script=/units.py ;;
-    old-systemd) system=systemd script=/stopping.py ;;
+    *-crontabs) system=${name%-crontabs} script=(python3 /crontabs.py) ;;
+    systemd-timers) system=systemd script=(python3 /units.py) ;;
+    old-systemd) system=systemd script=(python3 /stopping.py) ;;
+    manifests) system=manifests script=(python3 /manifests.py) ;;
+    workflows) system=workflows script=(node /answer.cjs) ;;
     *) system=$name ;;
   esac
   [ "$name" != old-systemd ] || version='--build-arg=VERSION=stable'
   docker build --quiet --tag "clockslip-$name" ${version:+"$version"} --file "compare/Dockerfile.$system" compare > /dev/null
   cargo build --quiet --release --example cases
   for part in 0 1 2 3; do
-    if [ -n "$script" ]; then
-      docker run --rm --cpus 1 "clockslip-$name" python3 "$script" "$number" $((seed + part))
+    if [ "${#script[@]}" -gt 0 ]; then
+      docker run --rm --cpus 1 "clockslip-$name" "${script[@]}" "$number" $((seed + part))
     else
       target/release/examples/cases "$name" "$number" $((seed + part)) \
         | docker run --rm --interactive --cpus 1 "clockslip-$name"
@@ -43,7 +46,7 @@ trap 'rm -rf "$work"' EXIT
 if [ "${1:-}" = --record ]; then
   for name in ${2:-$comparisons}; do
     answers "$name" 2000 1 "$work"
-    awk 'length < 400 && kept++ < 600' "$work/$name.txt" > "tests/answers/$name.txt"
+    awk 'length < 800 && kept++ < 600' "$work/$name.txt" > "tests/answers/$name.txt"
   done
   exit
 fi
