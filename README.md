@@ -4,8 +4,6 @@
 
 Shows when cron jobs, systemd timers, Kubernetes CronJobs and GitHub workflows really run next, and warns about the runs that surprise.
 
-Not released yet.
-
 ## Install and update
 
 Linux and macOS:
