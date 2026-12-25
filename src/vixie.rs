@@ -18,7 +18,7 @@ pub enum Flavour {
 /// Text longer than this is not a number or a name to cron.
 const LONGEST_WORD: usize = 99;
 /// Cron takes a larger jump of the clock for a correction.
-const LARGEST_JUMP: i64 = 3 * HOUR;
+pub const LARGEST_JUMP: i64 = 3 * HOUR;
 
 /// Reads a time specification without the command.
 pub fn read(flavour: Flavour, text: &str) -> Result<Cron, Refused> {

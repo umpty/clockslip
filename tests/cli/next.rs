@@ -357,3 +357,25 @@ fn links_in_a_directory_are_not_followed() {
     let run = folder.run(&["next", "a/y.cron", "-n", "1"]);
     assert!(run.stdout.contains("0 6 * * *"), "{}", run.stdout);
 }
+
+/// Samoa went from December 29 to December 31 in 2011.
+#[test]
+fn a_day_that_is_left_out_is_no_reason_to_wait() {
+    let ask = |system: &str, schedule: &str| {
+        let days = [
+            "--timezone",
+            "Pacific/Apia",
+            "--from",
+            "2011-12-29T12:00",
+            "-n",
+            "1",
+        ];
+        times(&[&["-e", schedule, "--system", system][..], &days].concat())
+    };
+    for system in ["cron", "kubernetes", "github"] {
+        assert_eq!(ask(system, "0 5 * * *"), ["Sat 2011-12-31 05:00 +14:00"]);
+        assert_eq!(ask(system, "0 5 31 * *"), ["Sat 2011-12-31 05:00 +14:00"]);
+        assert_eq!(ask(system, "0 5 * * 5"), ["Fri 2012-01-06 05:00 +14:00"]);
+    }
+    assert_eq!(ask("systemd", "Fri 05:00"), ["Fri 2012-01-06 05:00 +14:00"]);
+}

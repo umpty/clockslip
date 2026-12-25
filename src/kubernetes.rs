@@ -214,12 +214,18 @@ impl Runs {
         }
         while !self.cron.matches_day(walk.date()) {
             walk.align(walk.date().midnight());
+            let today = walk.at;
             walk.at = walk.instant_of(walk.local() + DAY);
             let hour = walk.hour();
             if hour > 12 {
                 walk.at += (24 - hour) * HOUR;
             } else {
                 walk.at -= hour * HOUR;
+            }
+            if walk.at <= today {
+                // The next day was left out, as in Samoa in 2011. Kubernetes would
+                // search forever.
+                walk.at = self.zone.spans()[self.zone.span_at(today)].end;
             }
             if walk.date().day == 1 {
                 return false;
