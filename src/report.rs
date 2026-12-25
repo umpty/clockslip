@@ -190,7 +190,8 @@ pub fn findings_as_text(findings: &[Finding], out: &mut impl Write) -> io::Resul
             .filter(|text| !text.is_empty());
         let expression =
             expression.map_or(String::new(), |text| format!("{}: ", on_one_line(text)));
-        let (code, message) = (finding.code.name(), plain(&finding.message));
+        let message = shortened(&plain(&finding.message), LONGEST_MESSAGE);
+        let code = finding.code.name();
         writeln!(out, "{place}{code}: {expression}{message}")?;
     }
     Ok(())
@@ -231,9 +232,21 @@ fn note(job: &Job, run: &Run) -> String {
     }
 }
 
+/// The longest schedule and message that are shown to people, in characters.
+const LONGEST_SCHEDULE: usize = 80;
+const LONGEST_MESSAGE: usize = 800;
+
 /// A schedule on one line, without the tabs that align it in its file.
 fn on_one_line(text: &str) -> String {
-    plain(&text.split_whitespace().collect::<Vec<_>>().join(" "))
+    let words: Vec<&str> = text.split_whitespace().take(LONGEST_SCHEDULE).collect();
+    shortened(&plain(&words.join(" ")), LONGEST_SCHEDULE)
+}
+
+fn shortened(text: &str, longest: usize) -> String {
+    match text.char_indices().nth(longest) {
+        Some((end, _)) => format!("{}...", &text[..end]),
+        None => text.to_owned(),
+    }
 }
 
 /// Shows text from a file without the characters that steer a terminal.

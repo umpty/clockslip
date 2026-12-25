@@ -560,7 +560,7 @@ fn what_cannot_be_read_is_not_a_clean_result() {
         ("b.yaml", "kind: CronJob\n  x: }\n"),
     ]);
     folder.write("c.timer", &vec![b'#'; 9 * 1024 * 1024]);
-    let deep = "[".repeat(200) + "CronJob";
+    let deep = "[".repeat(200) + "CronJob" + &"]".repeat(200);
     folder.write("d.yaml", deep.as_bytes());
     let run = folder.run(&["check"]);
     assert_eq!((run.code, run.stdout.as_str()), (Some(3), ""));
@@ -627,4 +627,49 @@ fn reads_odd_lines_of_a_crontab_like_cron() {
             );
         }
     }
+}
+
+#[test]
+fn accepts_the_indentation_that_github_and_kubernetes_accept() {
+    let folder = Folder::new(&[
+        (
+            ".github/workflows/a.yml",
+            "\
+on:
+  schedule: [
+    # every morning
+    {cron: 17 5 * * *},
+  ]
+jobs:
+  a:
+    commands: [
+      a,
+    ]
+    run: |
+      done
+",
+        ),
+        (
+            "b.yaml",
+            "\
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+    name: \"a
+  b\"
+spec:
+    schedule: '17 5 * * *'
+    list:
+    - x
+",
+        ),
+    ]);
+    let run = folder.run(&["check", "--from", FROM]);
+    assert_eq!(
+        (run.code, run.stdout.as_str()),
+        (Some(0), ""),
+        "{}",
+        run.stderr
+    );
+    assert_eq!(run.stderr, "clockslip: 2 schedules, 0 findings\n");
 }

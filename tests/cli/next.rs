@@ -307,3 +307,25 @@ fn a_closed_pipe_ends_the_output_quietly() {
         (Some(0), "")
     );
 }
+
+#[test]
+fn a_very_long_schedule_is_shortened_for_people() {
+    let folder = Folder::new(&[]);
+    let long = "1,".repeat(5000);
+    let good = format!("{long}1 * * * *");
+    let bad = format!("{long}61 * * * *");
+    let run = folder.run(&["next", "-e", &good, "-n", "1"]);
+    assert!(
+        run.code == Some(0) && run.stdout.len() < 200,
+        "{}",
+        run.stdout
+    );
+    let run = folder.run(&["next", "--json", "-e", &good, "-n", "1"]);
+    assert!(run.stdout.contains(&good));
+    let run = folder.run(&["next", "-e", &bad]);
+    assert!(
+        run.code == Some(1) && run.stderr.len() < 1000,
+        "{}",
+        run.stderr
+    );
+}

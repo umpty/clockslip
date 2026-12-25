@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use saphyr_parser::{Event, Parser};
+use granit_parser::{Event, Parser};
 
 /// A document that is nested deeper is refused.
 const DEEPEST: usize = 100;
@@ -99,15 +99,21 @@ pub fn read(content: &str) -> Result<Vec<Rc<Node>>, Broken> {
     for event in Parser::new_from_str(content) {
         let (event, span) = event.map_err(|error| Broken {
             line: error.marker().line(),
-            reason: error.info().to_owned(),
+            reason: error.info().clone(),
         })?;
         let line = span.start.line();
         let (anchor, node) = match event {
-            Event::Scalar(text, _, anchor, _) => {
+            Event::Scalar {
+                value: text,
+                anchor_id: anchor,
+                ..
+            } => {
                 let value = Value::Text(text.into_owned());
                 (anchor, Rc::new(Node { line, value }))
             }
-            Event::Alias(anchor) => {
+            Event::Alias {
+                anchor_id: anchor, ..
+            } => {
                 let nothing = || {
                     Rc::new(Node {
                         line,
@@ -117,7 +123,12 @@ pub fn read(content: &str) -> Result<Vec<Rc<Node>>, Broken> {
                 let node = anchors.get(&anchor).map_or_else(nothing, Rc::clone);
                 (0, node)
             }
-            Event::SequenceStart(anchor, _) | Event::MappingStart(anchor, _) => {
+            Event::SequenceStart {
+                anchor_id: anchor, ..
+            }
+            | Event::MappingStart {
+                anchor_id: anchor, ..
+            } => {
                 if open.len() == DEEPEST {
                     let reason = format!("it is nested more than {DEEPEST} levels deep");
                     return Err(Broken { line, reason });
@@ -125,12 +136,12 @@ pub fn read(content: &str) -> Result<Vec<Rc<Node>>, Broken> {
                 open.push(Open {
                     line,
                     anchor,
-                    map: matches!(event, Event::MappingStart(..)),
+                    map: matches!(event, Event::MappingStart { .. }),
                     nodes: Vec::new(),
                 });
                 continue;
             }
-            Event::SequenceEnd | Event::MappingEnd => {
+            Event::SequenceEnd { .. } | Event::MappingEnd { .. } => {
                 let Some(closed) = open.pop() else { continue };
                 (closed.anchor, Rc::new(closed.close()))
             }
