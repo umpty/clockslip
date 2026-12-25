@@ -3,7 +3,7 @@
 use std::fmt::Write;
 
 use crate::check::{FROM, findings};
-use crate::common::{Folder, Run};
+use crate::common::Folder;
 
 /// Templates that parse as YAML, a patch of Kustomize, and what is right.
 fn charts() -> Folder {
@@ -175,7 +175,7 @@ fn a_pipe_is_not_waited_for() {
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
-    let run = Run::from(child.wait_with_output().unwrap());
+    let run = crate::common::Run::from(child.wait_with_output().unwrap());
     assert_eq!(run.code, Some(3));
     assert!(
         run.stderr.contains("pipe: this is a pipe"),
