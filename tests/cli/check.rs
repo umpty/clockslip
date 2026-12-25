@@ -246,13 +246,13 @@ fn reports_steps_that_do_not_divide_evenly() {
         (
             "systemd",
             "*:0/7 UTC",
-            &["uneven-step", "old-systemd"],
+            &["uneven-step", "old-version"],
             "skip 00:00 every day, unless the minute is written as 0..59/7",
         ),
         (
             "systemd",
             "1/7:30 UTC",
-            &["uneven-step", "old-systemd"],
+            &["uneven-step", "old-version"],
             "the first run of every month, unless the hour is written as 1..23/7",
         ),
         (
@@ -320,8 +320,8 @@ fn reports_schedules_that_are_refused() {
         ),
         ("debian", "@Daily", &["invalid"], "not one of @reboot"),
         ("cronie", "*x 1 * * *", &["invalid"], "cannot go on with x"),
-        ("cronie", "0 0 * * fri-sun", &["invalid"], "Write 5-7"),
         ("cronie", "9-1 0 * * *", &["invalid"], "backwards"),
+        ("cronie", "9-0 0 * * *", &["invalid"], "backwards"),
         ("cronie", "9~1 0 * * *", &["invalid"], "backwards"),
         ("systemd", "0 0 * * *", &["invalid"], "the notation of cron"),
         ("systemd", "*:*/5", &["invalid"], "0/15 instead of */15"),
@@ -933,4 +933,128 @@ fn reports_steps_of_months_that_older_versions_of_systemd_cannot_finish() {
     ] {
         assert_eq!(ask(schedule), stops, "{schedule}");
     }
+}
+
+/// The line in `cron.d`, and the word that is not a user.
+#[test]
+fn reports_lines_without_a_user() {
+    for (line, word) in [
+        ("0 3 * * * php /var/www/occ cron:run", "php"),
+        ("0 3 * * * php8.4 /var/www/occ", "php8.4"),
+        ("0 3 * * * python3 -m a", "python3"),
+        ("0 3 * * * test -x /usr/sbin/a && /usr/sbin/a", "test"),
+        ("0 3 * * * cd / && run-parts /etc/cron.hourly", "cd"),
+        ("0 3 * * * curl https://example.com", "curl"),
+        ("0 3 * * * backup.sh --all", "backup.sh"),
+        ("0 0 3 * * 1-5 root /usr/local/bin/backup.sh", "1-5"),
+        ("0 0 3 * * 1 root /usr/local/bin/backup.sh", "1"),
+        ("0 0 3 * * MON-fri root /usr/local/bin/backup.sh", "MON-fri"),
+        ("0 0 3 * * sun root /usr/local/bin/backup.sh", "sun"),
+        ("0 3 * * * -u root x", "-u"),
+    ] {
+        let folder = Folder::new(&[("cron.d/a", &format!("5 5 * * * root good\n{line}\n"))]);
+        for (cron, left) in [("debian", 0), ("cronie", 1)] {
+            let run = folder.run(&["check", "-q", "--cron", cron, "--from", FROM]);
+            assert_eq!(run.code, Some(1), "{cron} {line}");
+            assert!(
+                run.stdout.starts_with("cron.d/a:2: invalid: ") && run.stdout.contains(word),
+                "{cron} {line}: {}",
+                run.stdout
+            );
+            let run = folder.run(&["next", "--json", "--cron", cron]);
+            let read = run.json();
+            let read = read.iter().filter(|job| job["when"].is_null());
+            assert_eq!(read.count(), left, "{cron} {line}");
+        }
+    }
+    let users = [
+        "mail",
+        "news",
+        "backup",
+        "www-data",
+        "postgres",
+        "git",
+        "node",
+        "mysql",
+        "sync",
+        "jan",
+        "munin",
+        "first.last",
+        "el@example.com",
+        "user1",
+        "a-b",
+        "1a",
+    ];
+    let lines = users.map(|user| format!("17 5 * * * {user} x\n")).concat();
+    let folder = Folder::new(&[("etc/crontab", &lines)]);
+    let run = folder.run(&["check", "-q", "--from", FROM, "--allow", "same-minute"]);
+    assert_eq!((run.code, run.stdout.as_str()), (Some(0), ""));
+}
+
+#[test]
+fn a_user_can_be_called_like_a_command() {
+    let folder = Folder::new(&[(
+        "cron.d/a",
+        "# clockslip: allow invalid\n17 5 * * * php x\n17 6 * * * php y # clockslip: allow invalid\n",
+    )]);
+    let run = folder.run(&["next"]);
+    assert_eq!((run.code, run.stderr.as_str()), (Some(0), ""));
+    assert!(run.stdout.contains("05:17"), "{}", run.stdout);
+}
+
+#[test]
+fn reports_seconds_in_the_crontab_of_a_user() {
+    let folder = Folder::new(&[("crontab", "0 0 3 * * 1-5 /usr/local/bin/backup.sh\n")]);
+    let run = folder.run(&["check", "-q", "--from", FROM]);
+    assert!(
+        run.stdout.contains("no-command") && run.stdout.contains("none for seconds"),
+        "{}",
+        run.stdout
+    );
+}
+
+/// Tried with systemd 257 in Debian 13, and with cronie 1.8.0.
+#[test]
+fn reports_what_only_some_versions_read() {
+    let ask = |zone: &str, schedule: &str| {
+        findings(&["-e", schedule, "--system", "systemd", "--timezone", zone])
+    };
+    let (codes, text) = ask("UTC", "05:00 US/Eastern");
+    assert_eq!(codes, ["zone-old"]);
+    assert!(text.contains("an old name of America/New_York"), "{text}");
+    for (zone, schedule, codes) in [
+        ("UTC", "05:00 EST", &["zone-old"][..]),
+        ("UTC", "05:00 Zulu", &["zone-old"]),
+        ("UTC", "05:00 America/New_York", &[]),
+        ("US/Eastern", "05:00", &[]),
+        ("America/New_York", "05:00 EST", &["timer-stops"]),
+    ] {
+        assert_eq!(ask(zone, schedule).0, codes, "{schedule} in {zone}");
+    }
+    for (schedule, codes) in [
+        ("17 5 * * sat-sun", &["old-version"][..]),
+        ("17 5 * * 6-0", &["old-version"]),
+        ("17 5 * * 6-7", &[]),
+        ("17 5 * * 0-0", &[]),
+    ] {
+        assert_eq!(
+            findings(&["-e", schedule, "--cron", "cronie"]).0,
+            codes,
+            "{schedule}"
+        );
+    }
+    let week = [
+        "next",
+        "-e",
+        "17 5 * * sat-sun",
+        "--cron",
+        "cronie",
+        "--from",
+        FROM,
+        "-n",
+        "3",
+    ];
+    let days = Folder::new(&[]).run(&week).stdout;
+    let days: Vec<&str> = days.lines().filter_map(|line| line.get(..3)).collect();
+    assert_eq!(days, ["Sat", "Sun", "Sat"]);
 }

@@ -48,9 +48,10 @@ Kinds of findings:
   day-and*         Both day fields are set, and both have to match
   short-month      Not every month has the day
   uneven-step*     The step does not divide the hour, the day or the month
-  old-systemd      Versions of systemd from before December 2026 lose a run
+  old-version      Older versions of the system lose a run or refuse it
   zone-ignored     A time zone is set where the system does not look at it
   zone-unknown     The time zone does not exist
+  zone-old         The time zone has an old name that Debian 13 may not know
   github-interval  GitHub runs a workflow at most every 5 minutes
   github-delay*    GitHub delays or drops runs at the start of an hour
   short-deadline   Kubernetes may miss runs with this startingDeadlineSeconds
@@ -61,6 +62,10 @@ exit code, unless --strict is given.
 
 A comment on the line or right above it permits a kind for one schedule:
   # clockslip: allow day-or
+
+The names of users in cron.d and /etc/crontab are not looked up. Numbers, days
+and well known commands that stand there are reported. Cron does not start the
+job of a user that does not exist, and Debian's cron ignores the whole file.
 
 Changes of the clock are looked at 5 years ahead, and jobs at the same minute
 8 days.

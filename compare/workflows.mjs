@@ -22,7 +22,7 @@ const TIMES = [
   "17\t5 * * *", "17 5 * * 1,", "17 5 0 * *", "17 24 * * *", "0017 5 * * *", "*/0 5 * * *",
   "17 5 30 2 *", "17 5 * * 1-1", "* * * * */9", "17 5 * * **", "17 5 * * fri-sun", "17 5 */2 * 1",
   "17 5 * * 1-5/2", "17 5 * * 1/2/3", "17 5 * * 1-2-3", "TZ=UTC 17 5 * * *", "*/60 5 * * *",
-  "17 5 * monday *", "17 5 * * -1", "* 5 1,15 * *", "17 5 * feb-mar/1 *", "17 5 * * sun,1-3",
+  "17 5 * monday *", "17 5 * * -1", "* 5 1,15 * *", "17 5 * feb-mar/1 *", "17 5 * 1. *", "1.0 5 * * *", "1e1 5 * * *", "17 5 * * *.", "17 5 * * sun,1-3",
 ];
 
 function text(value) {
@@ -42,7 +42,7 @@ function entry() {
 }
 
 function workflow() {
-  const start = pick(["on:", "on:", "on:", "'on':", '"on":', "on: # when"]);
+  const start = pick([...Array(12).fill("on:"), "On:", "true:", "ON:", "'on':", '"on":', "on: # when"]);
   const push = random() < 0.2 ? "  push:\n" : "";
   let schedule;
   if (random() < 0.94) {
@@ -52,6 +52,7 @@ function workflow() {
     schedule = pick([
       "  schedule:\n", "  schedule: []\n", "  schedule: '17 5 * * *'\n", "  schedule:\n    cron: 17 5 * * *\n",
       "  schedule:\n    - cron: 17 5 * * *\n  schedule:\n    - cron: 17 6 * * *\n",
+      "  schedules:\n    - cron: 17 5 * * *\n", "  Schedules:\n    - cron: 17 5 * * *\n",
       "  Schedule:\n    - cron: 17 5 * * *\n", "  schedule: null\n",
     ]);
   }

@@ -107,6 +107,8 @@ pub struct Field {
     pub random: bool,
     /// Text that the program reads over without a word.
     pub ignored: Option<String>,
+    /// Whether a range ends on day 0 and means day 7.
+    pub wraps: bool,
 }
 
 impl Field {
@@ -120,6 +122,7 @@ impl Field {
             ranges,
             random: false,
             ignored: None,
+            wraps: false,
         }
     }
 

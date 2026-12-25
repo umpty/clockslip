@@ -6,14 +6,34 @@ use crate::cron::Refused;
 use crate::finding::{Code, Finding};
 use crate::found::{Defaults, Entry, Found, TEMPLATE, Text};
 use crate::job::System;
+use crate::words::is_near;
 use crate::yaml;
 use crate::yaml::{Broken, Node};
 use crate::zone::Zone;
 
 /// The controller looks for work every 10 seconds.
 const SHORTEST_DEADLINE: i64 = 10;
+const KIND: &str = "CronJob";
 const VERSION: &str = "batch/v1";
 const LONGEST_NAME: usize = 52;
+
+/// Whether a file can hold a `CronJob`, also when the kind is written wrongly.
+pub fn is_likely(content: &str) -> bool {
+    content.contains(KIND) || names_kind(content)
+}
+
+/// Whether something in a file has this kind.
+pub fn names_kind(content: &str) -> bool {
+    content.match_indices("kind").any(|(at, word)| {
+        let rest = content[at + word.len()..].trim_start_matches(['"', '\'', ' ']);
+        let value = rest.strip_prefix(':').map(|rest| {
+            let rest = rest.trim_start_matches(['"', '\'', ' ']);
+            let end = rest.find(|c: char| !c.is_ascii_alphanumeric());
+            &rest[..end.unwrap_or(rest.len())]
+        });
+        value.is_some_and(|value| value.len() < 2 * KIND.len() && is_near(value, KIND))
+    })
+}
 
 pub fn read(
     name: &Rc<str>,
@@ -24,18 +44,22 @@ pub fn read(
     let text = Text::new(name, content, &mut found.problems);
     for document in yaml::read(content)? {
         object(&document, &text, defaults, found);
-        let items = document.get("items").and_then(|items| items.list());
-        for item in items.unwrap_or_default() {
-            object(item, &text, defaults, found);
+        // A template of OpenShift has objects where a list has items.
+        for list in ["items", "objects"] {
+            let items = document.get(list).and_then(|items| items.list());
+            for item in items.unwrap_or_default() {
+                object(item, &text, defaults, found);
+            }
         }
     }
     Ok(())
 }
 
 fn object(object: &Node, text: &Text, defaults: &Defaults, found: &mut Found) {
-    if object.get("kind").and_then(|kind| kind.text()) != Some("CronJob") {
+    let kind = object.get("kind").and_then(|kind| kind.text());
+    let Some(kind) = kind.filter(|kind| is_near(kind, KIND)) else {
         return;
-    }
+    };
     let version = object.get("apiVersion");
     let spec = object.get("spec");
     let value = |name| spec.and_then(|spec| spec.get(name));
@@ -52,6 +76,11 @@ fn object(object: &Node, text: &Text, defaults: &Defaults, found: &mut Found) {
     let version = version.and_then(|version| version.text());
     if version.is_some_and(|version| version.contains('.')) {
         // A kind of someone else with the same name.
+        return;
+    }
+    if kind != KIND {
+        let reason = format!("there is no kind {kind:?}. It is {KIND}");
+        found.refuse(text, object.line, System::Kubernetes, "", &Refused(reason));
         return;
     }
     if version.is_none() && !found.named {

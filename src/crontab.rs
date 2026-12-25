@@ -6,6 +6,7 @@ use crate::cron::Refused;
 use crate::finding::Code;
 use crate::found::{Defaults, Entry, Found, TEMPLATE, Text, is_template};
 use crate::job::{System, Timing};
+use crate::user;
 use crate::zone::Zone;
 
 /// The two kinds of crontabs.
@@ -155,7 +156,7 @@ impl<'a> Reader<'a> {
         let system = self.defaults.cron;
         if !is_ended {
             let what = if system == System::Debian {
-                self.dropped = Some(MISTAKE);
+                self.dropped.get_or_insert(MISTAKE);
                 "file"
             } else {
                 "line"
@@ -201,7 +202,7 @@ impl<'a> Reader<'a> {
 
     fn refuse(&mut self, line: usize, expression: &str, mistake: &str) {
         if self.defaults.cron == System::Debian {
-            self.dropped = Some(MISTAKE);
+            self.dropped.get_or_insert(MISTAKE);
         }
         let mistake = Refused(mistake.to_owned());
         self.found
@@ -287,7 +288,7 @@ impl<'a> Reader<'a> {
         let before = self.found.jobs.len();
         let Some(job) = self.found.add(&self.text, entry, &self.defaults.zones) else {
             if system == System::Debian {
-                self.dropped = Some(MISTAKE);
+                self.dropped.get_or_insert(MISTAKE);
             }
             return;
         };
@@ -302,20 +303,25 @@ impl<'a> Reader<'a> {
         } else if hyphen.is_some() && self.kind == Kind::User && !self.is_of_root() {
             Some("only a crontab of root or the system can have a hyphen there".to_owned())
         } else {
-            self.mistake_in(command)
+            self.mistake_in(line, command)
         };
         if let Some(mistake) = mistake {
             self.found.jobs.truncate(before);
             self.refuse(line, expression, &mistake);
-        } else if split_user(self.kind, command)
-            .1
-            .trim_matches(is_space)
-            .is_empty()
-        {
-            let message = format!("{} runs an empty command", system.name());
-            self.found
-                .note(&self.text, line, system, Code::NoCommand, message);
+            return;
         }
+        let (_, command) = split_user(self.kind, command);
+        let first = command.split_whitespace().next();
+        let message = match first {
+            None => format!("{} runs an empty command", system.name()),
+            Some(first) if user::is_time(first) => format!(
+                "{first} stands where the command belongs. Cron has five fields, and none for \
+                 seconds"
+            ),
+            _ => return,
+        };
+        self.found
+            .note(&self.text, line, system, Code::NoCommand, message);
     }
 
     /// Whether the file is the crontab of root, by its name.
@@ -325,7 +331,7 @@ impl<'a> Reader<'a> {
     }
 
     /// What is wrong with the text after the time.
-    fn mistake_in(&self, text: &str) -> Option<String> {
+    fn mistake_in(&self, line: usize, text: &str) -> Option<String> {
         let debian = self.defaults.cron == System::Debian;
         if text.starts_with('*') {
             return Some(
@@ -343,8 +349,14 @@ impl<'a> Reader<'a> {
             if user.is_empty() || !has_command {
                 return Some("the user or the command is missing".to_owned());
             }
-            if !may_be_user(user) {
-                return Some(format!("{user:?} stands where the name of a user belongs"));
+            if let Some(mistake) = user::mistake(user) {
+                return Some(mistake);
+            }
+            // A user can be called that, and then the comment says so.
+            if user::is_command(user) && !self.text.allowed(line).contains(&Code::Invalid) {
+                return Some(format!(
+                    "{user} is a command, and the name of a user belongs there"
+                ));
             }
         } else if text.is_empty() && !debian {
             return Some("the command is missing".to_owned());
@@ -373,13 +385,6 @@ fn whole_number(text: &str) -> Option<u64> {
         "" => Some(0),
         digits => digits.parse().ok(),
     }
-}
-
-/// Whether a user can have this name. Cron looks it up and does not start the
-/// job when there is no such user.
-fn may_be_user(name: &str) -> bool {
-    let is_wrong = |c: char| c.is_ascii_control() || "/:;,*?!#%&|=<>()[]{}\"'`".contains(c);
-    !name.contains(is_wrong)
 }
 
 /// The length in bytes. A byte that is not UTF-8 was replaced by a character of

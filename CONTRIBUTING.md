@@ -39,7 +39,7 @@ The arguments are the comparison, the number of cases, and a seed. `compare/run 
 
 Known to differ, and left out by `examples/cases.rs`:
 
-- cronie before 1.8 reads a range such as `fri-sun` or `5-0` as nothing, and 1.8 as Friday to Sunday. clockslip refuses it. Versions 1.7.0 to 1.7.2 also accept any other range that runs backwards, and match nothing.
+- cronie before 1.8 refuses a range such as `fri-sun`, and 1.7.0 to 1.7.2 accept it and never run it, like any other range that runs backwards. Red Hat has fixed the first in its 1.5.7 and 1.7.0. clockslip shows the runs of version 1.8, and `check` reports the range.
 - cronie does not notice when a place moves its clock without daylight saving time, as Samoa did in 2011, until it is started again. clockslip shows the runs after that.
 - Debian's cron on ARM does not see some mistakes, because `char` has no sign there. The job then never runs. clockslip reports the mistake, as cron does on x86-64.
 - systemd, days counted from the end of the month (`~`) on the very day of a change of the clock. The answer then depends on what the C library was asked before.
@@ -51,7 +51,7 @@ Known to differ, and left out by `examples/cases.rs`:
 
 Not looked at, because a file does not show it:
 
-- Whether the user in a system crontab exists. Debian's cron drops the whole file when one does not. A name that no user can have is reported.
+- Whether the user in a system crontab exists. Debian's cron drops the whole file when one does not. `src/user.rs` holds what is reported: names that no user can have, and commands that hardly any user is called after.
 - The owner and the mode of a crontab.
 - Whether a service with the name of the timer exists.
 - The other fields of a CronJob, such as its `jobTemplate`, and the other parts of a workflow.

@@ -8,15 +8,17 @@ use granit_parser::{Event, Parser, ScalarStyle};
 /// A document that is nested deeper is refused.
 const DEEPEST: usize = 100;
 
-/// How many maps are merged into one. A file can merge maps that merge others,
-/// and so unfold into more than anyone can read.
-const MOST_MERGED: usize = 100;
+/// How many entries the aliases of a file can stand for. They can point to maps
+/// that merge others, and so unfold into more than anyone can read.
+const MOST_REPEATED: usize = 1_000_000;
 
 #[derive(Debug, Clone)]
 pub struct Node {
     pub line: usize,
     /// Whether the value is written without quotes, and so can be a number.
     pub plain: bool,
+    /// How many entries there are to look through, with those of merged maps.
+    size: usize,
     pub value: Value,
 }
 
@@ -98,23 +100,17 @@ impl Node {
     /// The value of a key as Kubernetes reads it. What comes later wins, also
     /// what `<<` merges in there.
     pub fn get(&self, key: &str) -> Option<&Rc<Self>> {
-        let mut left = MOST_MERGED;
-        self.find(key, &mut left)
-    }
-
-    fn find(&self, key: &str, left: &mut usize) -> Option<&Rc<Self>> {
         let mut entries = self.entries().iter().rev();
         entries.find_map(|(name, value)| match name.text() {
             Some(name) if name == key => Some(value),
-            Some("<<") => {
-                let maps = value.list().unwrap_or(std::slice::from_ref(value));
-                maps.iter().find_map(|map| {
-                    *left = left.checked_sub(1)?;
-                    map.find(key, left)
-                })
-            }
+            Some("<<") => value.merged().iter().find_map(|map| map.get(key)),
             _ => None,
         })
+    }
+
+    /// The maps that `<<` with this value merges in.
+    fn merged(self: &Rc<Self>) -> &[Rc<Self>] {
+        self.list().unwrap_or(std::slice::from_ref(self))
     }
 }
 
@@ -136,16 +132,23 @@ struct Open {
 
 impl Open {
     fn close(self) -> Node {
+        let mut size = self.nodes.len();
+        let mut add = |node: &Node| size = size.saturating_add(node.size);
         let value = if self.map {
             let mut nodes = self.nodes.into_iter();
             let pair = || Some((nodes.next()?, nodes.next()?));
-            Value::Map(std::iter::from_fn(pair).collect())
+            let entries: Vec<_> = std::iter::from_fn(pair).collect();
+            let merged = entries.iter().filter(|(name, _)| name.text() == Some("<<"));
+            merged.for_each(|(_, value)| add(value));
+            Value::Map(entries)
         } else {
+            self.nodes.iter().for_each(|node| add(node));
             Value::List(self.nodes)
         };
         Node {
             line: self.line,
             plain: false,
+            size,
             value,
         }
     }
@@ -156,6 +159,7 @@ pub fn read(content: &str) -> Result<Vec<Rc<Node>>, Broken> {
     let mut documents = Vec::new();
     let mut open: Vec<Open> = Vec::new();
     let mut anchors = HashMap::new();
+    let mut repeated = 0_usize;
     for event in Parser::new_from_str(content) {
         let (event, span) = event.map_err(|error| Broken {
             line: error.marker().line(),
@@ -171,7 +175,15 @@ pub fn read(content: &str) -> Result<Vec<Rc<Node>>, Broken> {
             } => {
                 let value = Value::Text(text.into_owned());
                 let plain = matches!(style, ScalarStyle::Plain { .. });
-                (anchor, Rc::new(Node { line, plain, value }))
+                (
+                    anchor,
+                    Rc::new(Node {
+                        line,
+                        plain,
+                        size: 1,
+                        value,
+                    }),
+                )
             }
             Event::Alias {
                 anchor_id: anchor, ..
@@ -180,10 +192,16 @@ pub fn read(content: &str) -> Result<Vec<Rc<Node>>, Broken> {
                     Rc::new(Node {
                         line,
                         plain: true,
+                        size: 1,
                         value: Value::Text(String::new()),
                     })
                 };
                 let node = anchors.get(&anchor).map_or_else(nothing, Rc::clone);
+                repeated = node.size.saturating_add(repeated);
+                if repeated > MOST_REPEATED {
+                    let reason = "its aliases stand for more than a million entries".to_owned();
+                    return Err(Broken { line, reason });
+                }
                 (0, node)
             }
             Event::SequenceStart {

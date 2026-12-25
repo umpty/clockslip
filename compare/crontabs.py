@@ -6,6 +6,7 @@ entry.
 import os
 import pathlib
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -22,11 +23,10 @@ TIMES = [
     "00000000000000000000005 5 * * *", "0" * 200 + "5 5 * * *", "0" * 1200 + "5 5 * * *",
     "1," * 700 + "2 5 * * *", "0 5 * * fri-sun", "0 5 ? * *", "~ 5 * * *",
 ]
-USERS = [*["root"] * 14, "root ", "root\t", "/bin/true", "root\r", "\vroot"]
+USERS = [*["root"] * 14, "root ", "root\t", "/bin/true", "root\r", "\vroot", "php", "1-5", "mon", "7", "cd"]
 if SPOOL.name == "cron":
     # cronie reads a line with an unknown user, and then cannot start the job.
-    USERS = USERS[:-3]
-    TIMES.remove("0 5 * * fri-sun")
+    USERS = USERS[:-8]
 OTHERS = [
     "", "", " ", "\t ", "\r", "\f", "\v", " \r", "\xa0", "# a comment", "  # another", "#\r",
     "\r# comment", "FOO=bar", "FOO = bar", "FOO=bar\r", 'FOO="bar"\r', '"A B"="c"', "FOO=", "=x",
@@ -43,8 +43,11 @@ def line(kind: str, number: int) -> bytes:
     """A line, which carries its number when it may become an entry."""
     if random.random() < 0.35:
         return random.choice(OTHERS).encode("latin-1", "replace" if number % 2 else "ignore")
-    start = random.choice(["", "", "", " ", "\t"]) + random.choice(TIMES)
-    user = random.choice(USERS) + random.choice([" ", " ", "\t"]) if kind == "system" else ""
+    time = random.choice(TIMES)
+    start = random.choice(["", "", "", " ", "\t"]) + time
+    # After four fields the user would be the fifth, and the command the user.
+    users = USERS if len(re.split("[ \t]+", time)) == 5 else ["root"]
+    user = random.choice(users) + random.choice([" ", " ", "\t"]) if kind == "system" else ""
     command = MARK + str(number).encode() + b"." if random.random() < 0.97 else b""
     command += b"x" * max(0, random.choice(LENGTHS) - len(command))
     end = random.choice(["", "", "", " ", "\r", " %a", " \\"])

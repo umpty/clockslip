@@ -65,9 +65,11 @@ fn value(unit: Unit, text: &str) -> Result<u32, String> {
 
 fn number(unit: Unit, text: &str) -> Result<u32, String> {
     let (lowest, highest) = (unit.lowest(), unit.highest());
-    let digits = !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-    let value = text.parse().ok().filter(|_| digits);
-    let value: u32 = value.ok_or_else(|| format!("{text:?} is not a value"))?;
+    // The language server also takes other notations of a number, such as `1.`.
+    let is_digit = |byte: u8| byte.is_ascii_digit() || matches!(byte, b'.' | b'e' | b'E' | b'+');
+    let value: Option<f64> = text.parse().ok().filter(|_| text.bytes().all(is_digit));
+    let value = value.and_then(whole);
+    let value = value.ok_or_else(|| format!("{text:?} is not a value"))?;
     if (lowest..=highest).contains(&value) {
         return Ok(value);
     }
@@ -77,6 +79,16 @@ fn number(unit: Unit, text: &str) -> Result<u32, String> {
         ""
     };
     Err(format!("{value} is not from {lowest} to {highest}{sunday}"))
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "it is whole, small and not negative"
+)]
+fn whole(value: f64) -> Option<u32> {
+    let is_whole = value.fract() == 0.0 && (0.0..1000.0).contains(&value);
+    is_whole.then_some(value as u32)
 }
 
 /// The runs. The documentation says that a run in the hour that is left out

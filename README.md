@@ -93,7 +93,7 @@ helm template chart | clockslip check -
     - cron: '17 3 31 * *'
 ```
 
-`clockslip help check` lists all kinds, among them `never`, `invalid`, `timer-stops`, `short-month`, `zone-ignored` and `dst-skipped`. Changes of the clock are looked at five years ahead.
+`clockslip help check` lists all kinds, among them `never`, `invalid`, `timer-stops`, `short-month`, `old-version` and `dst-skipped`. Changes of the clock are looked at five years ahead.
 
 ### What each system does
 
@@ -127,9 +127,13 @@ What is accepted was compared too, with random files. In the last comparison the
 
 [CONTRIBUTING.md](CONTRIBUTING.md#comparison) tells how to repeat it, which cases are known to differ, and what is not looked at. GitHub does not publish its scheduler, so there clockslip follows the documentation.
 
+### What it does not see
+
+Cron looks up the user of each line in `/etc/crontab` and `/etc/cron.d`, and clockslip cannot: the server may be another machine. It reports what cannot be a user, such as a number or a day of the week, and well known commands such as `php` or `curl`, which stand there when the user was forgotten. Any other name is taken as it is. When there is no such user, cronie does not run the job, and Debian's cron ignores the whole file.
+
 ### Speed
 
-Checking 10,000 different schedules that run often takes 0.7 seconds of processor time and 20 MB, on an Apple M4 Max. A single schedule takes a few milliseconds.
+Checking 10,000 different schedules that run often takes 0.8 seconds of processor time and 20 MB, on an Apple M4 Max. A single schedule takes a few milliseconds.
 
 ## Development
 

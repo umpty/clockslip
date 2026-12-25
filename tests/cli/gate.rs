@@ -153,6 +153,9 @@ fn links_that_are_not_followed_are_named() {
         folder.run(&["check", "-q", "--strict", "root"]).code,
         Some(3)
     );
+    // The targets are read where they are.
+    let run = folder.run(&["check", "-q", "root", "shared"]);
+    assert!(!run.stderr.contains("elsewhere"), "{}", run.stderr);
 }
 
 #[cfg(unix)]
@@ -327,7 +330,16 @@ fn reports_what_github_refuses() {
         folder.run(&["check", "-q", "--from", FROM]).stdout
     };
     assert_eq!(ask("schedule: [&a {cron: 17 5 * * *}, *a]"), "");
+    assert_eq!(ask("schedule: [{cron: 17 5 * 1. *}]"), "");
     for (on, said) in [
+        (
+            "schedules: [{cron: 17 5 * * *}]",
+            "the name of the event is schedule",
+        ),
+        (
+            "Schedules: [{cron: 17 5 * * *}]",
+            "the name of the event is schedule",
+        ),
         (
             "Schedule: [{cron: 17 5 * * *}]",
             "the name of the event is schedule",
@@ -411,7 +423,30 @@ items:
         "a.yaml",
         (deep + "<<: [*a59, *a58]\nkind: CronJob\n").as_bytes(),
     );
-    assert_eq!(folder.run(&["check", "-q"]).code, Some(0));
+    let run = folder.run(&["check", "-q"]);
+    assert_eq!(run.code, Some(3));
+    assert!(
+        run.stderr.contains("more than a million entries"),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
+fn a_large_map_is_not_read_again_and_again() {
+    let keys: Vec<String> = (0..100_000).map(|key| format!("k{key}: 1")).collect();
+    for item in ["*b", "{<<: *b, kind: CronJob, apiVersion: batch/v1}"] {
+        let items = format!("- {item}\n").repeat(30_000);
+        let list = format!(
+            "big: &b {{kind: CronJob, {}}}\nitems:\n{items}",
+            keys.join(",")
+        );
+        let folder = Folder::new(&[("a.yaml", &list)]);
+        let start = std::time::Instant::now();
+        let run = folder.run(&["check", "-q"]);
+        assert_eq!(run.code, Some(3), "{item}");
+        assert!(start.elapsed().as_secs() < 60, "{item}");
+    }
 }
 
 #[test]
@@ -441,6 +476,10 @@ fn knows_the_exact_limits() {
     assert_eq!(delay("1441"), (Some(0), true));
     assert_eq!(delay("-5"), (Some(0), true));
     assert_eq!(delay("7m"), (Some(420), false));
+
+    let long = "\n".repeat(10_010) + &"61 5 * * * x\n".repeat(3);
+    let run = Folder::new(&[("crontab", &long)]).run(&["check", "-q", "crontab"]);
+    assert_eq!(run.stdout.matches("more than 10000 lines").count(), 1);
 
     // Eight days from the first of January at noon.
     let together = |day| {
@@ -504,5 +543,75 @@ fn finds_the_crontabs_of_users() {
         (Some(0), 3),
         "{}",
         run.stdout
+    );
+}
+
+/// Every file here holds a schedule, or shows that it was meant to.
+#[test]
+fn no_file_is_passed_without_a_word() {
+    let job = "apiVersion: batch/v1\nkind: CronJob\nspec: {schedule: 17 5 * * *}\n";
+    let json = "{\n\t\"apiVersion\": \"batch/v1\",\n\t\"kind\": \"CronJob\",\n\t\"spec\": \
+                {\"schedule\": \"61 5 * * *\"}\n}\n";
+    let template = "apiVersion: template.openshift.io/v1\nkind: Template\nobjects:\n\
+                    - {apiVersion: batch/v1, kind: CronJob, spec: {schedule: 61 5 * * *}}\n\
+                    - {apiVersion: batch/v1, kind: CronJob, spec: {schedule: \"${CRON}\"}}\n";
+    let on = |on: &str| format!("{on}:\n  schedule:\n    - cron: 17 5 * * *\n");
+    let workflow = ".github/workflows/a.yml";
+    let folder = Folder::new(&[]);
+    for (path, content, said) in [
+        (
+            "a.yaml",
+            job.replace("CronJob", "cronjob"),
+            "a.yaml:1: invalid: Kubernetes refuses it: there is no kind \"cronjob\"",
+        ),
+        (
+            "a.yaml",
+            job.replace("CronJob", "\"Cronjob\""),
+            "there is no kind \"Cronjob\"",
+        ),
+        ("a.json", json.to_owned(), "a.json:4: invalid: 61 5"),
+        (
+            "a.json",
+            json.replace(['\n', '\t'], ""),
+            "a.json:1: invalid: 61 5",
+        ),
+        ("a.yaml", template.to_owned(), "a.yaml:4: invalid: 61 5"),
+        (
+            "a.yaml",
+            template.to_owned(),
+            "a.yaml:5: left out, because it is a template",
+        ),
+        (workflow, on("On"), "a.yml:1: invalid"),
+        (workflow, on("true"), "a.yml:1: invalid"),
+        (
+            "cron.d/a.sh",
+            "61 5 * * * root x\n".to_owned(),
+            "does not read this file",
+        ),
+    ] {
+        folder.write(path, content.as_bytes());
+        let run = folder.run(&["check", "-q", "--from", FROM]);
+        assert_eq!(run.code, Some(1), "{path}: {content}");
+        let all = run.stdout + &run.stderr;
+        assert!(all.contains(said), "{said}: {all}");
+        std::fs::remove_file(folder.path(path)).unwrap();
+    }
+    let schema = "{\"definitions\": {\"a\": {\"kind\": \"CronJob\"}}, \"b\": \"CronJob\"}";
+    folder.write("schema.json", schema.as_bytes());
+    folder.write("broken.json", b"{\"CronJob\": }");
+    folder.write("crd.yaml", b"apiVersion: example.com/v1\nkind: Cronjob\n");
+    folder.write("tab.yaml", b"apiVersion: example.com/v1\nkind: CronTab\n");
+    let large = |word: &str| "x".repeat(9 * 1024 * 1024) + word;
+    folder.write("large.json", large("cron job").as_bytes());
+    let run = folder.run(&["check", "-q"]);
+    assert_eq!(
+        (run.code, run.stdout + &run.stderr),
+        (Some(0), String::new())
+    );
+    folder.write("large.json", large("cCronjob").as_bytes());
+    let run = folder.run(&["check", "-q"]);
+    assert_eq!(
+        run.stderr,
+        "clockslip: large.json: left out, because it is larger than 8 MiB\n"
     );
 }

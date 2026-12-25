@@ -201,6 +201,10 @@ exit code, unless --strict is given.
 A comment on the line or right above it permits a kind for one schedule:
   # clockslip: allow day-or
 
+The names of users in cron.d and /etc/crontab are not looked up. Numbers, days
+and well known commands that stand there are reported. Cron does not start the
+job of a user that does not exist, and Debian's cron ignores the whole file.
+
 Changes of the clock are looked at 5 years ahead, and jobs at the same minute
 8 days.
 
@@ -377,13 +381,7 @@ fn read_paths(selection: &Selection, defaults: &Defaults, found: &mut Found) {
     } else {
         &selection.paths[..]
     };
-    for path in paths {
-        if path.as_os_str() == "-" {
-            source::read_input(format, defaults, found);
-        } else {
-            source::read_path(path, format, defaults, found);
-        }
-    }
+    source::read_paths(paths, format, defaults, found);
 }
 
 fn read_expression(
