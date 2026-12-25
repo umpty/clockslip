@@ -54,6 +54,7 @@ pub fn field(flavour: Flavour, unit: Unit, text: &str) -> Result<Field, Refused>
         unit,
         text,
         rest: text,
+        wraps: false,
     };
     reader.list()
 }
@@ -63,6 +64,7 @@ struct Reader<'a> {
     unit: Unit,
     text: &'a str,
     rest: &'a str,
+    wraps: bool,
 }
 
 impl<'a> Reader<'a> {
@@ -82,6 +84,7 @@ impl<'a> Reader<'a> {
         }
         let mut field = Field::new(ranges, self.text.starts_with('*'));
         field.random = random;
+        field.wraps = self.wraps;
         field.ignored = (!self.rest.is_empty()).then(|| self.rest.to_owned());
         if self.unit == Unit::DayOfWeek {
             let sunday = field.bits | field.bits >> 7 & 1;
@@ -130,13 +133,10 @@ impl<'a> Reader<'a> {
             };
             return Ok((range, false));
         }
-        let high = self.value()?;
+        let mut high = self.value()?;
         if cronie && high == 0 && low > 0 && self.unit == Unit::DayOfWeek {
-            // Version 1.8 reads it as 7. The versions before it refuse the range
-            // or, worse, match nothing.
-            return Err(self.wrong(&format!(
-                "only cronie 1.8 knows a range that ends on day 0. Write {low}-7"
-            )));
+            high = 7;
+            self.wraps = true;
         }
         if cronie && low > high {
             return Err(self.wrong(&format!("the range from {low} to {high} is backwards")));

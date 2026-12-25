@@ -1,7 +1,7 @@
 //! Finds the files that hold schedules and reads them.
 
 use std::fs::{self, File};
-use std::io::{self, Read};
+use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -86,7 +86,9 @@ fn read_found(path: &Path, defaults: &Defaults, found: &mut Found) {
     let content = match File::open(path).and_then(read_text) {
         Ok(content) => content,
         Err(error) if error.kind() == io::ErrorKind::FileTooLarge && by_name(path).is_none() => {
-            found.leave_out(&name, &error.to_string());
+            if !is_json(path) || File::open(path).and_then(mentions_kind).unwrap_or(true) {
+                found.leave_out(&name, &error.to_string());
+            }
             return;
         }
         Err(error) => {
@@ -100,7 +102,8 @@ fn read_found(path: &Path, defaults: &Defaults, found: &mut Found) {
             return;
         }
         Some(format) => format,
-        None if content.contains("CronJob") => Format::Manifest,
+        None if is_json(path) && manifest::names_kind(&content) => Format::Manifest,
+        None if !is_json(path) && manifest::is_likely(&content) => Format::Manifest,
         None => return,
     };
     match parse(&name, &content, format, defaults, found) {
@@ -137,7 +140,11 @@ fn is_read(path: &Path, defaults: &Defaults) -> bool {
 fn read_unread(name: &Rc<str>, content: &str, defaults: &Defaults, found: &mut Found) {
     let mut lost = found.alike();
     crontab::read(name, content, crontab::Kind::System, defaults, &mut lost);
-    let Some(line) = lost.jobs.first().map(|job| job.place.line) else {
+    let lines = lost.jobs.iter().map(|job| job.place.line);
+    let Some(line) = lines
+        .chain(lost.findings.iter().map(|finding| finding.place.line))
+        .min()
+    else {
         return;
     };
     let rule = if defaults.cron == System::Debian {
@@ -167,6 +174,33 @@ fn open(path: &Path) -> io::Result<File> {
     } else {
         let reason = "this is a pipe, a socket or a device. - reads standard input";
         Err(io::Error::new(io::ErrorKind::InvalidInput, reason))
+    }
+}
+
+/// Whether a file of any size has the word in it. Large files of data are common
+/// and not worth a message.
+fn mentions_kind(source: impl Read) -> io::Result<bool> {
+    const WORD: &[u8] = b"CronJob";
+    let mut source = BufReader::new(source);
+    let mut matched = 0;
+    loop {
+        let bytes = source.fill_buf()?;
+        if bytes.is_empty() {
+            return Ok(false);
+        }
+        for byte in bytes {
+            let goes_on = byte.eq_ignore_ascii_case(&WORD[matched]);
+            matched = if goes_on {
+                matched + 1
+            } else {
+                usize::from(byte.eq_ignore_ascii_case(&WORD[0]))
+            };
+            if matched == WORD.len() {
+                return Ok(true);
+            }
+        }
+        let length = bytes.len();
+        source.consume(length);
     }
 }
 
@@ -230,7 +264,7 @@ fn by_content(content: &str) -> Option<Format> {
     let starts = |start: &str| content.lines().any(|line| line.starts_with(start));
     if lines.any(|line| line == "[Timer]") {
         Some(Format::Timer)
-    } else if content.contains("CronJob") || starts("apiVersion:") {
+    } else if manifest::is_likely(content) || starts("apiVersion:") {
         Some(Format::Manifest)
     } else if ["on:", "\"on\":", "'on':"].into_iter().any(starts) {
         Some(Format::Workflow)
@@ -318,7 +352,7 @@ fn leave_out_links(root: &Path, mut links: Vec<PathBuf>, found: &mut Found) {
             || may_hold_schedules(link)
                 && open(&target)
                     .and_then(read_text)
-                    .is_ok_and(|content| content.contains("CronJob"));
+                    .is_ok_and(|content| manifest::is_likely(&content));
         holds && !target.starts_with(&root)
     });
     links.sort();
@@ -342,5 +376,9 @@ fn may_hold_schedules(path: &Path) -> bool {
     let is_yaml = path
         .extension()
         .is_some_and(|end| end == "yml" || end == "yaml");
-    is_yaml || by_name(path).is_some()
+    is_yaml || is_json(path) || by_name(path).is_some()
+}
+
+fn is_json(path: &Path) -> bool {
+    path.extension().is_some_and(|end| end == "json")
 }

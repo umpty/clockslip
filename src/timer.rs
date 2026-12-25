@@ -9,6 +9,7 @@ use crate::found::{Defaults, Entry, Found, TEMPLATE, Text, is_template};
 use crate::job::{Job, System, Timing};
 use crate::systemd::{TimeSpan, time_span};
 use crate::unit::{self, Statement};
+use crate::words::is_near;
 
 /// The settings of the section, and what they hold.
 const KNOWN: [(&str, Setting); 17] = [
@@ -354,29 +355,10 @@ fn is_unit(name: &str) -> bool {
 
 /// Says that a setting does not exist, and which one was meant.
 fn unknown(key: &str) -> String {
-    let near =
-        |known: &&str| distance(&known.to_ascii_lowercase(), &key.to_ascii_lowercase()) <= FURTHEST;
-    let near = KNOWN.iter().map(|(known, _)| *known).find(near);
+    let near = KNOWN.iter().map(|(known, _)| *known);
+    let near = near.into_iter().find(|known| is_near(known, key));
     let hint = near.map_or(String::new(), |known| format!(". It is {known}"));
     format!("there is no setting {key} in [Timer]{hint}")
-}
-
-/// A name with more mistakes than this is another name.
-const FURTHEST: usize = 2;
-
-/// The letters to add, leave out or replace to get from one word to another.
-fn distance(one: &str, other: &str) -> usize {
-    let mut row: Vec<usize> = (0..=other.chars().count()).collect();
-    for (above, wanted) in one.chars().enumerate() {
-        let mut corner = row[0];
-        row[0] = above + 1;
-        for (column, letter) in other.chars().enumerate() {
-            let replaced = corner + usize::from(letter != wanted);
-            corner = row[column + 1];
-            row[column + 1] = replaced.min(corner + 1).min(row[column] + 1);
-        }
-    }
-    row.last().copied().unwrap_or_default()
 }
 
 /// The name of the unit that a file belongs to.

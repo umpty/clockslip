@@ -327,7 +327,16 @@ fn reports_what_github_refuses() {
         folder.run(&["check", "-q", "--from", FROM]).stdout
     };
     assert_eq!(ask("schedule: [&a {cron: 17 5 * * *}, *a]"), "");
+    assert_eq!(ask("schedule: [{cron: 17 5 * 1. *}]"), "");
     for (on, said) in [
+        (
+            "schedules: [{cron: 17 5 * * *}]",
+            "the name of the event is schedule",
+        ),
+        (
+            "Schedules: [{cron: 17 5 * * *}]",
+            "the name of the event is schedule",
+        ),
         (
             "Schedule: [{cron: 17 5 * * *}]",
             "the name of the event is schedule",
@@ -504,5 +513,75 @@ fn finds_the_crontabs_of_users() {
         (Some(0), 3),
         "{}",
         run.stdout
+    );
+}
+
+/// Every file here holds a schedule, or shows that it was meant to.
+#[test]
+fn no_file_is_passed_without_a_word() {
+    let job = "apiVersion: batch/v1\nkind: CronJob\nspec: {schedule: 17 5 * * *}\n";
+    let json = "{\n\t\"apiVersion\": \"batch/v1\",\n\t\"kind\": \"CronJob\",\n\t\"spec\": \
+                {\"schedule\": \"61 5 * * *\"}\n}\n";
+    let template = "apiVersion: template.openshift.io/v1\nkind: Template\nobjects:\n\
+                    - {apiVersion: batch/v1, kind: CronJob, spec: {schedule: 61 5 * * *}}\n\
+                    - {apiVersion: batch/v1, kind: CronJob, spec: {schedule: \"${CRON}\"}}\n";
+    let on = |on: &str| format!("{on}:\n  schedule:\n    - cron: 17 5 * * *\n");
+    let workflow = ".github/workflows/a.yml";
+    let folder = Folder::new(&[]);
+    for (path, content, said) in [
+        (
+            "a.yaml",
+            job.replace("CronJob", "cronjob"),
+            "a.yaml:1: invalid: Kubernetes refuses it: there is no kind \"cronjob\"",
+        ),
+        (
+            "a.yaml",
+            job.replace("CronJob", "\"Cronjob\""),
+            "there is no kind \"Cronjob\"",
+        ),
+        ("a.json", json.to_owned(), "a.json:4: invalid: 61 5"),
+        (
+            "a.json",
+            json.replace(['\n', '\t'], ""),
+            "a.json:1: invalid: 61 5",
+        ),
+        ("a.yaml", template.to_owned(), "a.yaml:4: invalid: 61 5"),
+        (
+            "a.yaml",
+            template.to_owned(),
+            "a.yaml:5: left out, because it is a template",
+        ),
+        (workflow, on("On"), "a.yml:1: invalid"),
+        (workflow, on("true"), "a.yml:1: invalid"),
+        (
+            "cron.d/a.sh",
+            "61 5 * * * root x\n".to_owned(),
+            "does not read this file",
+        ),
+    ] {
+        folder.write(path, content.as_bytes());
+        let run = folder.run(&["check", "-q", "--from", FROM]);
+        assert_eq!(run.code, Some(1), "{path}: {content}");
+        let all = run.stdout + &run.stderr;
+        assert!(all.contains(said), "{said}: {all}");
+        std::fs::remove_file(folder.path(path)).unwrap();
+    }
+    let schema = "{\"definitions\": {\"a\": {\"kind\": \"CronJob\"}}, \"b\": \"CronJob\"}";
+    folder.write("schema.json", schema.as_bytes());
+    folder.write("broken.json", b"{\"CronJob\": }");
+    folder.write("crd.yaml", b"apiVersion: example.com/v1\nkind: Cronjob\n");
+    folder.write("tab.yaml", b"apiVersion: example.com/v1\nkind: CronTab\n");
+    let large = |word: &str| "x".repeat(9 * 1024 * 1024) + word;
+    folder.write("large.json", large("cron job").as_bytes());
+    let run = folder.run(&["check", "-q"]);
+    assert_eq!(
+        (run.code, run.stdout + &run.stderr),
+        (Some(0), String::new())
+    );
+    folder.write("large.json", large("cCronjob").as_bytes());
+    let run = folder.run(&["check", "-q"]);
+    assert_eq!(
+        run.stderr,
+        "clockslip: large.json: left out, because it is larger than 8 MiB\n"
     );
 }

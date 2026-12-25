@@ -6,6 +6,7 @@ use std::rc::Rc;
 use crate::cron::Refused;
 use crate::found::{Defaults, Entry, Found, TEMPLATE, Text};
 use crate::job::System;
+use crate::words::is_near;
 use crate::yaml::{self, Broken, Node};
 
 pub fn read(
@@ -18,6 +19,10 @@ pub fn read(
     for document in yaml::read(content)? {
         let title = document.own("name").and_then(|name| name.text());
         let Some(on) = document.own("on") else {
+            if let Some(name) = wrong_on(&document) {
+                let wrong = Refused("the key of the events is on".to_owned());
+                found.refuse(&text, name.line, System::GitHub, "", &wrong);
+            }
             continue;
         };
         if let Some((line, refused)) = wrong_event(on) {
@@ -51,15 +56,31 @@ pub fn read(
     Ok(())
 }
 
+/// Finds a key that was meant to be `on` and has a schedule below it. Programs
+/// that take `on` for a boolean write `true`.
+fn wrong_on(document: &Node) -> Option<&Rc<Node>> {
+    let is_on = |name: &str| {
+        ["on", "true"]
+            .iter()
+            .any(|on| name.eq_ignore_ascii_case(on))
+    };
+    let holds = |events: &Node| {
+        let mut names = events.entries().iter().map(|(name, _)| name);
+        names.any(|name| name.text().is_some_and(|name| is_near(name, "schedule")))
+    };
+    let mut entries = document.entries().iter();
+    entries
+        .find(|(name, events)| name.text().is_some_and(is_on) && holds(events))
+        .map(|(name, _)| name)
+}
+
 /// Finds an event that was meant to be the schedule.
 fn wrong_event(on: &Node) -> Option<(usize, Refused)> {
     let mut names = on.entries().iter().map(|(name, _)| name);
     let wrong = names.find_map(|name| match name.text()? {
         "<<" => Some((name.line, "it does not merge maps with <<")),
         "schedule" => None,
-        text if text.eq_ignore_ascii_case("schedule") => {
-            Some((name.line, "the name of the event is schedule"))
-        }
+        text if is_near(text, "schedule") => Some((name.line, "the name of the event is schedule")),
         _ => None,
     });
     let twice = twice(on).filter(|name| name.text() == Some("schedule"));

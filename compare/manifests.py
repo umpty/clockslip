@@ -85,9 +85,10 @@ def manifest() -> str:
         lines.append(random.choice(["<<: {schedule: 17 5 * * *}", "<<: [{suspend: true}, {timeZone: UTC}]"]))
     random.shuffle(lines)
     version = random.choice(VERSIONS)
+    kind = random.choice([*["CronJob"] * 30, "cronjob", "Cronjob", "CronJobs", "CRONJOB"])
     spec = "".join(f"\n  {line}" for line in lines)
     return (
-        f"apiVersion: {version}\nkind: CronJob\nmetadata:\n  name: {name()}\nspec:{spec}{VALID}"
+        f"apiVersion: {version}\nkind: {kind}\nmetadata:\n  name: {name()}\nspec:{spec}{VALID}"
     )
 
 

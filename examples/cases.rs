@@ -105,16 +105,9 @@ fn cron(random: &mut Random, system: &str) -> String {
 }
 
 /// Whether the answer of cronie is known to be another one: a hyphen in front
-/// is an option, a tilde picks a random time, and the program refuses ranges
-/// that end on day 0.
+/// is an option, and a tilde picks a random time.
 fn is_known(text: &str) -> bool {
-    let ends = |range: &str| {
-        ["-0", "-sun"]
-            .iter()
-            .any(|end| range.to_ascii_lowercase().contains(end))
-    };
-    let weekday = text.split(' ').nth(4).unwrap_or_default();
-    text.starts_with('-') || text.contains('~') || ends(weekday)
+    text.starts_with('-') || text.contains('~')
 }
 
 fn field(random: &mut Random, system: &str, position: usize, (low, high): (i64, i64)) -> String {

@@ -42,6 +42,7 @@ fn check_job(job: &Job, after: i64) -> Vec<Finding> {
     let mut findings = Vec::new();
     if let Some(cron) = job.timing.cron() {
         findings.extend(check_words(job, cron));
+        findings.extend(check_last_sunday(job, cron));
         findings.extend(check_days(job, cron));
         findings.extend(short_month(job, cron.month.bits, cron.day_limit()));
         findings.extend(check_steps(job, cron));
@@ -101,6 +102,34 @@ fn check_words(job: &Job, cron: &Cron) -> Option<Finding> {
     );
     Some(Finding::of(job, Code::Ignored, message))
 }
+
+/// Reports a range such as `fri-sun`, which only newer versions of cronie read.
+fn check_last_sunday(job: &Job, cron: &Cron) -> Option<Finding> {
+    if !cron.weekday.wraps {
+        return None;
+    }
+    let message = "Versions of cronie from before 1.8 refuse a range that ends on day 0, or never \
+                   run it, unless the distribution has fixed that. End it on day 7";
+    Some(Finding::of(job, Code::OldVersion, message.to_owned()))
+}
+
+/// Reports a zone that is only there for the sake of older configurations. Debian
+/// 13 and Ubuntu 24.04 have them in a package of its own.
+fn check_zone(job: &Job, zone: &Zone) -> Option<Finding> {
+    let name = zone.name();
+    let (_, replacement) = OLD_ZONES
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .find(|(old, _)| *old == name && job.expression.ends_with(name))?;
+    let message = format!(
+        "{name} is an old name of {replacement}. Debian 13 does not know it without the package \
+         tzdata-legacy, and then ignores the schedule"
+    );
+    Some(Finding::of(job, Code::ZoneOld, message))
+}
+
+/// The names that Debian 13 has in `tzdata-legacy`, and the current ones.
+const OLD_ZONES: &str = include_str!("old-zones.txt");
 
 fn check_days(job: &Job, cron: &Cron) -> Option<Finding> {
     let limits = |unit: Unit| cron.field(unit).bits & unit.all() != unit.all();
@@ -216,7 +245,7 @@ fn lost_by_old_systemd(job: &Job, unit: Unit, low: u32, step: u32) -> Option<Fin
             "{OLD_SYSTEMD} skip {skipped}, unless the {} is written as {low}..{highest}/{step}",
             unit.name()
         );
-        Finding::of(job, Code::OldSystemd, message)
+        Finding::of(job, Code::OldVersion, message)
     })
 }
 
@@ -262,6 +291,9 @@ fn check_github(job: &Job, cron: &Cron) -> Option<Finding> {
 
 fn check_expression(job: &Job, expression: &systemd::Expression, clock: &Clock) -> Vec<Finding> {
     let mut findings = Vec::new();
+    if let Clock::Zone(zone) = clock {
+        findings.extend(check_zone(job, zone));
+    }
     if let Clock::Season { zone, summer } = clock
         && zone.spans().iter().any(|span| span.summer != *summer)
     {

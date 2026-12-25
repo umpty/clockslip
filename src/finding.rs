@@ -33,12 +33,14 @@ pub enum Code {
     ShortMonth,
     /// The step does not divide the hour, the day or the month
     UnevenStep,
-    /// Versions of systemd from before December 2026 lose a run
-    OldSystemd,
+    /// Older versions of the system lose a run or refuse it
+    OldVersion,
     /// A time zone is set where the system does not look at it
     ZoneIgnored,
     /// The time zone does not exist
     ZoneUnknown,
+    /// The time zone has an old name that Debian 13 may not know
+    ZoneOld,
     /// GitHub runs a workflow at most every 5 minutes
     GithubInterval,
     /// GitHub delays or drops runs at the start of an hour
@@ -63,9 +65,10 @@ impl Code {
             Self::DayAnd => "day-and",
             Self::ShortMonth => "short-month",
             Self::UnevenStep => "uneven-step",
-            Self::OldSystemd => "old-systemd",
+            Self::OldVersion => "old-version",
             Self::ZoneIgnored => "zone-ignored",
             Self::ZoneUnknown => "zone-unknown",
+            Self::ZoneOld => "zone-old",
             Self::GithubInterval => "github-interval",
             Self::GithubDelay => "github-delay",
             Self::ShortDeadline => "short-deadline",
