@@ -181,7 +181,7 @@ fn check_steps(job: &Job, cron: &Cron) -> Option<Finding> {
         };
         // The day of the week counts Sunday twice in cron.
         let high = range.high.min(unit.highest());
-        let is_whole = high == unit.highest() && range.low < range.step.max(2);
+        let is_whole = high == unit.highest() && range.low < range.step;
         if is_whole && let Some(message) = uneven(unit, range.low, range.step) {
             return Some(Finding::of(job, Code::UnevenStep, message));
         }
@@ -201,8 +201,8 @@ fn goes_on_in_next_hour(cron: &Cron) -> bool {
 /// repeated beyond the end of a day or month is carried over wrongly.
 const OLD_SYSTEMD: &str = "Versions of systemd from before December 2026";
 
-/// Says which run they lose.
-fn lost_by_old_systemd(unit: Unit, low: u32, step: u32) -> Option<String> {
+/// Reports the run that they lose.
+fn lost_by_old_systemd(job: &Job, unit: Unit, low: u32, step: u32) -> Option<Finding> {
     let highest = unit.highest();
     let end = low + (highest - low) / step.max(1) * step;
     let goes_on_past_first = end > low && end < highest && end + step > highest + 1 + low;
@@ -212,9 +212,11 @@ fn lost_by_old_systemd(unit: Unit, low: u32, step: u32) -> Option<String> {
         _ => return None,
     };
     goes_on_past_first.then(|| {
-        format!(
-            ". {OLD_SYSTEMD} also skip {skipped}, unless it is written as {low}..{highest}/{step}"
-        )
+        let message = format!(
+            "{OLD_SYSTEMD} skip {skipped}, unless the {} is written as {low}..{highest}/{step}",
+            unit.name()
+        );
+        Finding::of(job, Code::OldSystemd, message)
     })
 }
 
@@ -276,17 +278,22 @@ fn check_expression(job: &Job, expression: &systemd::Expression, clock: &Clock) 
             .map_or(Unit::DayOfMonth.all(), |days| systemd::bits(days));
         findings.extend(short_month(job, months, days));
     }
-    let steps = systemd::units(expression)
-        .into_iter()
-        .find_map(|(unit, components)| {
-            let (low, step) = systemd::open_step(components)?;
-            let (low, step) = (u32::try_from(low).ok()?, u32::try_from(step).ok()?);
-            let from_end = expression.from_end && unit == Unit::DayOfMonth;
-            let message = uneven(unit, low, step).filter(|_| !from_end && low < step.max(2))?;
-            let lost = lost_by_old_systemd(unit, low, step).unwrap_or_default();
-            Some(message + &lost)
-        });
-    findings.extend(steps.map(|message| Finding::of(job, Code::UnevenStep, message)));
+    for (unit, components) in systemd::units(expression) {
+        let step = systemd::open_step(components)
+            .and_then(|(low, step)| Some((u32::try_from(low).ok()?, u32::try_from(step).ok()?)));
+        let Some((low, step)) = step.filter(|(low, step)| low < step) else {
+            continue;
+        };
+        if expression.from_end && unit == Unit::DayOfMonth {
+            continue;
+        }
+        let Some(message) = uneven(unit, low, step) else {
+            continue;
+        };
+        findings.push(Finding::of(job, Code::UnevenStep, message));
+        findings.extend(lost_by_old_systemd(job, unit, low, step));
+        break;
+    }
     findings
 }
 

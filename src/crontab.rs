@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use crate::cron::Refused;
 use crate::finding::Code;
-use crate::found::{Defaults, Entry, Found, Text};
+use crate::found::{Defaults, Entry, Found, TEMPLATE, Text, is_template};
 use crate::job::{System, Timing};
 use crate::zone::Zone;
 
@@ -15,6 +15,13 @@ pub enum Kind {
     User,
     /// The time is followed by the name of a user.
     System,
+}
+
+impl Kind {
+    /// The fields between the time and the command.
+    fn users(self) -> usize {
+        usize::from(self == Self::System)
+    }
 }
 
 /// cronie delays a job by a day at most.
@@ -59,7 +66,7 @@ const CRONIE_SYSTEM: Limits = Limits {
 };
 
 pub fn read(name: &Rc<str>, content: &str, kind: Kind, defaults: &Defaults, found: &mut Found) {
-    let mut own = Found::default();
+    let mut own = found.alike();
     let mut reader = Reader {
         text: Text::new(name, content, &mut own.problems),
         kind,
@@ -222,10 +229,15 @@ impl<'a> Reader<'a> {
                     .note(&self.text, line, system, Code::ZoneIgnored, message);
             }
             "RANDOM_DELAY" if cronie => {
-                let minutes = value.parse().ok();
-                self.delay = minutes
-                    .filter(|minutes| *minutes <= LONGEST_DELAY)
-                    .unwrap_or(0);
+                let minutes = whole_number(value).filter(|minutes| *minutes <= LONGEST_DELAY);
+                self.delay = minutes.unwrap_or(0);
+                if minutes.is_none() {
+                    let message = format!(
+                        "cronie ignores RANDOM_DELAY={value}. It takes 0 to {LONGEST_DELAY} minutes"
+                    );
+                    self.found
+                        .note(&self.text, line, System::Cronie, Code::Ignored, message);
+                }
             }
             _ => {}
         }
@@ -258,6 +270,11 @@ impl<'a> Reader<'a> {
         let content = hyphen.unwrap_or(content);
         let fields = if content.starts_with('@') { 1 } else { 5 };
         let (expression, command) = split_fields(content, fields);
+        let (before_command, _) = split_fields(content, fields + self.kind.users());
+        if is_template(before_command) {
+            self.found.leave_out(&self.text.place(line), TEMPLATE);
+            return;
+        }
         let zone = self.zone.clone();
         let entry = Entry {
             system,
@@ -343,6 +360,18 @@ fn split_user(kind: Kind, text: &str) -> (&str, &str) {
     match kind {
         Kind::User => ("", text),
         Kind::System => text.split_once([' ', '\t']).unwrap_or((text, "")),
+    }
+}
+
+/// Reads the number that text starts with, and 0 when there is none, like C.
+fn whole_number(text: &str) -> Option<u64> {
+    let text = text.trim_start_matches(is_space);
+    let unsigned = text.strip_prefix('+').unwrap_or(text);
+    let end = unsigned.find(|c: char| !c.is_ascii_digit());
+    match &unsigned[..end.unwrap_or(unsigned.len())] {
+        "" if text.starts_with('-') && text[1..].starts_with(|c: char| c.is_ascii_digit()) => None,
+        "" => Some(0),
+        digits => digits.parse().ok(),
     }
 }
 

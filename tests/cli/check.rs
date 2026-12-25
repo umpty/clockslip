@@ -1,9 +1,9 @@
 use crate::common::Folder;
 
-const FROM: &str = "2027-01-01T12:00:00Z";
+pub(crate) const FROM: &str = "2027-01-01T12:00:00Z";
 
 /// The codes for one schedule, and the lines that explain them.
-fn findings(arguments: &[&str]) -> (Vec<String>, String) {
+pub(crate) fn findings(arguments: &[&str]) -> (Vec<String>, String) {
     let common = ["check", "--quiet", "--from", FROM];
     let json = Folder::new(&[]).run(&[&common[..], &["--json"], arguments].concat());
     let text = Folder::new(&[]).run(&[&common[..], arguments].concat());
@@ -17,11 +17,8 @@ fn findings(arguments: &[&str]) -> (Vec<String>, String) {
         (json.code, ""),
         "{arguments:?}"
     );
-    assert_eq!(
-        text.code,
-        Some(i32::from(!codes.is_empty())),
-        "{arguments:?}"
-    );
+    let is_wrong = json.json().iter().any(|finding| finding["advice"] == false);
+    assert_eq!(text.code, Some(i32::from(is_wrong)), "{arguments:?}");
     assert_eq!(text.stdout.lines().count(), codes.len());
     (codes, text.stdout)
 }
@@ -249,14 +246,14 @@ fn reports_steps_that_do_not_divide_evenly() {
         (
             "systemd",
             "*:0/7 UTC",
-            &["uneven-step"],
-            "also skip 00:00 every day, unless it is written as 0..59/7",
+            &["uneven-step", "old-systemd"],
+            "skip 00:00 every day, unless the minute is written as 0..59/7",
         ),
         (
             "systemd",
             "1/7:30 UTC",
-            &["uneven-step"],
-            "the first run of every month, unless it is written as 1..23/7",
+            &["uneven-step", "old-systemd"],
+            "the first run of every month, unless the hour is written as 1..23/7",
         ),
         (
             "systemd",
@@ -523,7 +520,7 @@ fn reports_many_jobs_at_the_same_minute() {
     assert_eq!(
         ask("4"),
         [
-            "a.cron:1: same-minute: 0 5 * * *: 4 jobs start at the same minute: this one, a.cron:2, a.cron:3 and a.cron:4"
+            "a.cron:1: same-minute (advice): 0 5 * * *: 4 jobs start at the same minute: this one, a.cron:2, a.cron:3 and a.cron:4"
         ]
     );
     assert_eq!(ask("5"), [""; 0]);
@@ -544,7 +541,11 @@ fn a_comment_or_an_option_permits_a_finding() {
     let run = folder.run(&["check", "--from", FROM]);
     assert_eq!(run.stdout.lines().count(), 1, "{}", run.stdout);
     assert!(run.stdout.starts_with("a.cron:4: day-or"), "{}", run.stdout);
-    assert_eq!(run.stderr, "clockslip: 3 schedules, 1 finding\n");
+    assert!(
+        run.stderr.starts_with("clockslip: 3 schedules, 1 finding."),
+        "{}",
+        run.stderr
+    );
     let run = folder.run(&["check", "-q", "--from", FROM, "--allow", "never,day-or"]);
     assert_eq!(
         (run.code, run.stdout.as_str(), run.stderr.as_str()),
@@ -582,7 +583,11 @@ fn what_cannot_be_read_is_not_a_clean_result() {
     assert_eq!(folder.run(&["check", "missing"]).code, Some(3));
     let run = folder.run_with_input(&["check", "-"], "kind: CronJob\nspec: {{ x }}: }\n");
     assert_eq!(run.code, Some(3));
-    assert!(run.stderr.contains("It is a template"), "{}", run.stderr);
+    assert!(
+        run.stderr.contains("Perhaps it is a template"),
+        "{}",
+        run.stderr
+    );
 }
 
 #[test]

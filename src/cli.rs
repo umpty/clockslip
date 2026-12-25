@@ -31,8 +31,9 @@ const MOST_RUNS: i64 = 10_000;
 
 const HELP: &str = "\
 Reads crontabs, files in cron.d, systemd timers, CronJobs of Kubernetes and
-workflows of GitHub Actions. A directory is searched for all of them, without
-following links.
+workflows of GitHub Actions. A directory is searched for all of them. Links are
+followed in cron.d only, as cron does. What is left out is named: templates,
+patches without a schedule, and links that lead elsewhere.
 
 Examples:
   clockslip next /etc/cron.d /usr/lib/systemd/system
@@ -40,8 +41,8 @@ Examples:
   clockslip check
 
 Exit codes:
-  0  done, and for check: nothing found
-  1  check found something, or another command failed
+  0  done, and for check: nothing found, or only advice
+  1  check found something that is wrong, or another command failed
   2  wrong usage
   3  check could not read or write something";
 
@@ -79,7 +80,7 @@ enum Command {
     /// List when schedules run next
     #[command(after_help = NEXT_HELP)]
     Next(Next),
-    /// Report schedules that surprise, and exit with 1 when there are any
+    /// Report schedules that surprise, and exit with 1 when something is wrong
     #[command(after_help = check_help())]
     Check(Check),
     /// Print the completion script for a shell
@@ -119,7 +120,10 @@ struct Check {
     /// Report when this many jobs start at the same minute
     #[arg(long, value_name = "NUMBER", default_value = "5", value_parser = clap::value_parser!(u16).range(2..))]
     same_minute: u16,
-    /// Write only findings and errors
+    /// Exit with 1 for advice too, and with 3 when something was left out
+    #[arg(long)]
+    strict: bool,
+    /// Write only findings, errors and what was left out
     #[arg(long, short)]
     quiet: bool,
 }
@@ -185,10 +189,15 @@ fn check_help() -> String {
         };
         let about = shown.get_help().map(ToString::to_string);
         let about = about.unwrap_or_default();
-        let _ = writeln!(help, "  {:<16} {about}", shown.get_name());
+        let mark = if value.is_advice() { "*" } else { "" };
+        let name = format!("{}{mark}", shown.get_name());
+        let _ = writeln!(help, "  {name:<16} {about}");
     }
     help.push_str(
         "
+Those with * are advice: the schedule does what it says. They do not change the
+exit code, unless --strict is given.
+
 A comment on the line or right above it permits a kind for one schedule:
   # clockslip: allow day-or
 
@@ -198,6 +207,7 @@ Changes of the clock are looked at 5 years ahead, and jobs at the same minute
 With --json every line is one finding:
   file, line  where it is, null for --expression
   code        the kind
+  advice      whether it is advice
   system      debian, cronie, systemd, kubernetes or github
   expression  the schedule, null when the finding is not about one
   message     what is wrong, for people
@@ -316,8 +326,9 @@ fn manual(page: Option<Page>) -> Result<Vec<u8>, Failure> {
     Ok(page)
 }
 
-/// Reads what was selected, and the time to look ahead from.
-fn read(selection: &Selection) -> Result<(Found, i64), Failure> {
+/// Reads what was selected, and tells the time to look ahead from and the zone of
+/// the machine.
+fn read(selection: &Selection) -> Result<(Found, i64, Rc<Zone>), Failure> {
     let zones = Zones::system();
     let given = selection.timezone.as_ref().map(|name| {
         zones
@@ -350,7 +361,7 @@ fn read(selection: &Selection) -> Result<(Found, i64), Failure> {
     for expression in &selection.expression {
         read_expression(expression, selection, given.as_ref(), &defaults, &mut found);
     }
-    Ok((found, from))
+    Ok((found, from, defaults.machine))
 }
 
 fn read_paths(selection: &Selection, defaults: &Defaults, found: &mut Found) {
@@ -435,7 +446,7 @@ fn read_time(text: &str, zone: &Zone) -> Result<i64, String> {
 }
 
 fn run_next(next: &Next) -> Result<ExitCode, Failure> {
-    let (found, from) = read(&next.selection)?;
+    let (found, from, _) = read(&next.selection)?;
     let foreseen = |job: &&Job| job.idle.is_none() && !matches!(job.timing, Timing::Unforeseen(_));
     let is_single = found.jobs.iter().filter(foreseen).count() == 1;
     let count = next
@@ -486,7 +497,7 @@ fn run_next(next: &Next) -> Result<ExitCode, Failure> {
 }
 
 fn run_check(options: &Check) -> Result<ExitCode, Failure> {
-    let (found, from) = read(&options.selection)?;
+    let (found, from, machine) = read(&options.selection)?;
     let mut findings = found.findings;
     findings.extend(check(&found.jobs, from, options.same_minute.into()));
     findings.retain(|finding| !options.allow.contains(&finding.code));
@@ -498,20 +509,45 @@ fn run_check(options: &Check) -> Result<ExitCode, Failure> {
         report::findings_as_text(&findings, &mut out)?;
     }
     out.flush()?;
-    found.problems.iter().for_each(complain);
+    let left_out = found.skipped.iter();
+    left_out.chain(&found.problems).for_each(complain);
+    let advice = findings.iter().filter(|finding| finding.code.is_advice());
+    let advice = advice.count();
     if !options.quiet {
-        found.skipped.iter().for_each(complain);
+        let of_advice = match advice {
+            0 => String::new(),
+            _ if advice == findings.len() => ", all of it advice".to_owned(),
+            _ => format!(", {advice} of them advice"),
+        };
         complain(&format!(
-            "{}, {}",
+            "{}, {}{of_advice}{}",
             count(found.jobs.len(), "schedule"),
-            count(findings.len(), "finding")
+            count(findings.len(), "finding"),
+            assumed_zone(&options.selection, &found.jobs, &machine)
         ));
     }
-    Ok(if !found.problems.is_empty() {
+    let is_unfinished = !found.problems.is_empty() || options.strict && !found.skipped.is_empty();
+    let is_wrong = findings.len() > advice || options.strict && advice > 0;
+    Ok(if is_unfinished {
         ExitCode::from(NOT_FINISHED)
-    } else if findings.is_empty() {
-        ExitCode::SUCCESS
-    } else {
+    } else if is_wrong {
         ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     })
+}
+
+/// Names the time zone of this machine when schedules depend on it. In CI that is
+/// mostly not the one of the server.
+fn assumed_zone(options: &Selection, jobs: &[Job], machine: &Rc<Zone>) -> String {
+    let depends = |job: &Job| match &job.timing {
+        Timing::Cron(_) | Timing::Systemd(..) => Rc::ptr_eq(&job.zone, machine),
+        Timing::CronElsewhere(..) => true,
+        _ => false,
+    };
+    if options.timezone.is_some() || !jobs.iter().any(depends) {
+        return String::new();
+    }
+    let zone = machine.name();
+    format!(". Crontabs and timers were read in the time zone of this machine, {zone}")
 }

@@ -1,5 +1,6 @@
 //! A schedule as it was found, and when it runs.
 
+use std::fmt::{self, Display, Formatter};
 use std::rc::Rc;
 
 use crate::cron::{Cron, Refused};
@@ -40,6 +41,13 @@ pub struct Place {
     /// Nothing for an expression from the command line.
     pub file: Option<Rc<str>>,
     pub line: usize,
+}
+
+impl Display for Place {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        let file = self.file.as_deref().unwrap_or("-");
+        write!(formatter, "{file}:{}", self.line)
+    }
 }
 
 /// When a job runs.

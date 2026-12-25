@@ -44,6 +44,8 @@ Known to differ, and left out by `examples/cases.rs`:
 - systemd, an abbreviation such as `CEST` as time zone. After the last change of the clock systemd can run the timer once more before it stops.
 - systemd before 263, 262.3, 261.6, 260.8 and 259.12, all of December 2026, carries a step over the end of a month, day or hour wrongly. It loses the first run after midnight for `*:0/7`, and it cannot work out the next run of `0/7:00` in the night before the clock goes forward. clockslip shows the runs of version 263, and `check` reports both. `src/systemd/old.rs` follows the search of version 257.13. That the timer then ends is read from the source of the manager. Version 255 of Ubuntu 24.04 differs a little for steps of days that go on over the end of a year, and Antarctica/Troll, which moves its clock by two hours, is left out of the comparison.
 
+- Jobs that cron makes up for after a jump. It waits 10 seconds after each missed minute that had a job. The simulated clock stands still meanwhile, so the comparison does not see it.
+
 Not looked at, because a file does not show it:
 
 - Whether the user in a system crontab exists. Debian's cron drops the whole file when one does not. A name that no user can have is reported.

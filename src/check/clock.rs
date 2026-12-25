@@ -34,6 +34,9 @@ struct Surprise {
 /// The first dropped and the first doubled run in the years ahead.
 pub(super) fn check(job: &Job, after: i64) -> Vec<Finding> {
     let mut findings: Vec<Finding> = Vec::new();
+    if job.idle.is_some() {
+        return findings;
+    }
     let near = |change: &i64| (after..after + AHEAD).contains(change);
     for change in changes(job).into_iter().filter(near) {
         let surprises = surprises(job, change).into_iter();

@@ -2,7 +2,7 @@
 source: tests/cli/help.rs
 expression: "run.stdout.replace(\".exe\", \"\")"
 ---
-Report schedules that surprise, and exit with 1 when there are any
+Report schedules that surprise, and exit with 1 when something is wrong
 
 Usage: clockslip check [OPTIONS] [PATH]...
 
@@ -31,7 +31,9 @@ Options:
                                commas
       --same-minute <NUMBER>   Report when this many jobs start at the same
                                minute [default: 5]
-  -q, --quiet                  Write only findings and errors
+      --strict                 Exit with 1 for advice too, and with 3 when
+                               something was left out
+  -q, --quiet                  Write only findings, errors and what was left out
   -h, --help                   Print help
 
 Kinds of findings:
@@ -43,15 +45,19 @@ Kinds of findings:
   dst-repeated     A change of the clock makes the system run it twice
   timer-stops      A change of the clock ends a systemd timer
   day-or           Both day fields are set, and one of them is enough
-  day-and          Both day fields are set, and both have to match
+  day-and*         Both day fields are set, and both have to match
   short-month      Not every month has the day
-  uneven-step      The step does not divide the hour, the day or the month
+  uneven-step*     The step does not divide the hour, the day or the month
+  old-systemd      Versions of systemd from before December 2026 lose a run
   zone-ignored     A time zone is set where the system does not look at it
   zone-unknown     The time zone does not exist
   github-interval  GitHub runs a workflow at most every 5 minutes
-  github-delay     GitHub delays or drops runs at the start of an hour
+  github-delay*    GitHub delays or drops runs at the start of an hour
   short-deadline   Kubernetes may miss runs with this startingDeadlineSeconds
-  same-minute      Many jobs start at the same minute
+  same-minute*     Many jobs start at the same minute
+
+Those with * are advice: the schedule does what it says. They do not change the
+exit code, unless --strict is given.
 
 A comment on the line or right above it permits a kind for one schedule:
   # clockslip: allow day-or
@@ -62,6 +68,7 @@ Changes of the clock are looked at 5 years ahead, and jobs at the same minute
 With --json every line is one finding:
   file, line  where it is, null for --expression
   code        the kind
+  advice      whether it is advice
   system      debian, cronie, systemd, kubernetes or github
   expression  the schedule, null when the finding is not about one
   message     what is wrong, for people

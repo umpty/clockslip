@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use crate::cron::Refused;
-use crate::found::{Defaults, Entry, Found, Text};
+use crate::found::{Defaults, Entry, Found, TEMPLATE, Text};
 use crate::job::System;
 use crate::yaml::{self, Broken, Node};
 
@@ -18,12 +18,23 @@ pub fn read(
         let title = document.get("name").and_then(|name| name.text());
         let schedule = document.get("on").and_then(|on| on.get("schedule"));
         let Some(schedule) = schedule else { continue };
+        if text.is_filled_in(schedule) {
+            found.leave_out(&text.place(schedule.line), TEMPLATE);
+            continue;
+        }
         let Some(entries) = schedule.list() else {
             let wrong = Refused("schedule has to be a list of entries with cron".to_owned());
             found.refuse(&text, schedule.line, System::GitHub, "", &wrong);
             continue;
         };
         for entry in entries {
+            let mut nodes = [Some(entry), entry.get("cron"), entry.get("timezone")]
+                .into_iter()
+                .flatten();
+            if nodes.any(|node| text.is_filled_in(node)) {
+                found.leave_out(&text.place(entry.line), TEMPLATE);
+                continue;
+            }
             if let Err((line, refused)) = add(entry, title, &text, defaults, found) {
                 found.refuse(&text, line, System::GitHub, "", &refused);
             }

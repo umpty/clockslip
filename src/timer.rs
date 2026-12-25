@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use crate::cron::Refused;
 use crate::finding::Code;
-use crate::found::{Defaults, Entry, Found, Text};
+use crate::found::{Defaults, Entry, Found, TEMPLATE, Text, is_template};
 use crate::job::{Job, System, Timing};
 use crate::systemd::{TimeSpan, time_span};
 use crate::unit::{self, Statement};
@@ -85,7 +85,11 @@ pub fn read(name: &Rc<str>, content: &str, defaults: &Defaults, found: &mut Foun
     if content.is_empty() {
         return;
     }
-    let mut own = Found::default();
+    if is_template(content) {
+        found.leave_out(name, TEMPLATE);
+        return;
+    }
+    let mut own = found.alike();
     let mut reader = Reader {
         text: Text::new(name, content, &mut own.problems),
         defaults,
