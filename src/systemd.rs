@@ -1,6 +1,7 @@
 //! The calendar expressions of systemd timers.
 
 mod notation;
+mod old;
 
 use std::rc::Rc;
 
@@ -379,6 +380,103 @@ pub fn open_step(components: &Components) -> Option<(i64, i64)> {
     };
     let Component { start, repeat, .. } = *component;
     (component.stop.is_none() && repeat > 0).then_some((start, repeat))
+}
+
+/// A timer that versions of systemd from before December 2026 end.
+pub struct Ended {
+    /// The run after which they find no other. Nothing when there is none
+    /// before the end.
+    pub last: Option<i64>,
+    /// The part whose step has no end, and how to write it.
+    pub part: &'static str,
+    pub instead: String,
+}
+
+/// Finds the first time in the years ahead at which those versions end a timer.
+pub fn ended(expression: &Expression, zone: &Rc<Zone>, after: i64, ahead: i64) -> Option<Ended> {
+    let parts = [
+        ("month", &expression.month, 12),
+        ("day", &expression.day, 31),
+        ("hour", &expression.hour, 23),
+        ("minute", &expression.minute, 59),
+    ];
+    let steps = |components: &Components| {
+        let mut own = components.iter().flatten();
+        own.find(|own| own.stop.is_none() && own.repeat > 0)
+            .copied()
+    };
+    let steps: Vec<_> = parts
+        .into_iter()
+        .filter_map(|(name, components, highest)| Some((name, steps(components)?, highest)))
+        .collect();
+    if steps.is_empty() {
+        return None;
+    }
+    let mut known = None;
+    for start in starts_of_days(zone, after, after + ahead) {
+        let last = last_run(expression, zone, after, start);
+        let from = last.unwrap_or(after);
+        if known == Some(from) || old::search(expression, zone, from) != old::End::Lost {
+            known = Some(from);
+            continue;
+        }
+        let repaired = |name: &str, highest| {
+            let mut expression = expression.clone();
+            let components = match name {
+                "month" => &mut expression.month,
+                "day" => &mut expression.day,
+                "hour" => &mut expression.hour,
+                _ => &mut expression.minute,
+            };
+            *components = old::closed(components, highest);
+            old::search(&expression, zone, from) != old::End::Lost
+        };
+        let cause = steps
+            .iter()
+            .find(|(name, _, highest)| repaired(name, *highest));
+        let (name, step, highest) = cause.unwrap_or(&steps[0]);
+        return Some(Ended {
+            last,
+            part: name,
+            instead: format!("{}..{highest}/{}", step.start, step.repeat),
+        });
+    }
+    None
+}
+
+/// The midnights at which a step can go wrong: before a jump of the clock, and
+/// before each month.
+fn starts_of_days(zone: &Zone, after: i64, until: i64) -> Vec<i64> {
+    let jumps = zone
+        .spans()
+        .windows(2)
+        .filter(|pair| pair[1].offset > pair[0].offset);
+    let days = jumps.map(|pair| Date::of(pair[0].local_end()).midnight());
+    let first = Date::of(zone.local(after));
+    let months = std::iter::successors(Some(first.next_month()), |month| Some(month.next_month()));
+    let months = months
+        .map(Date::midnight)
+        .take_while(|month| *month < until);
+    let mut starts: Vec<i64> = days
+        .chain(months)
+        .map(|local| zone.instant(local))
+        .filter(|start| (after..until).contains(start))
+        .collect();
+    starts.sort_unstable();
+    starts.dedup();
+    starts
+}
+
+/// The last run before an instant, when it is later than `after`.
+fn last_run(expression: &Expression, zone: &Rc<Zone>, after: i64, before: i64) -> Option<i64> {
+    let clock = Clock::Zone(Rc::clone(zone));
+    [HOUR, DAY, 32 * DAY, 367 * DAY, i64::MAX]
+        .into_iter()
+        .find_map(|back| {
+            let from = after.max(before.saturating_sub(back));
+            let runs = runs(expression.clone(), &clock, from).map(|run| run.at);
+            runs.take_while(|at| *at < before).last()
+        })
 }
 
 /// The unit of cron that matches a part of the expression, to compare steps.

@@ -4,6 +4,7 @@
  * the one that starts processes.
  *
  * usage: cron <from> <until>, with the cases as files in /etc/cron.d
+ *        cron, to print the entries that cron reads from its files
  */
 
 #include <stdarg.h>
@@ -31,15 +32,34 @@ int cron_main(int argc, char *argv[]);
 
 static time_t now;
 static time_t end;
+static int only_entries;
 static int loaded;
 
 void __real_load_database(cron_db *db);
+
+static void print_entries(cron_db *db) {
+	const char *c;
+	user *u;
+	entry *e;
+
+	for (u = db->head; u != NULL; u = u->next)
+		for (e = u->crontab; e != NULL; e = e->next) {
+			printf("entry %s ", FILE_OF(u));
+			for (c = e->cmd; *c != '\0'; c++)
+				printf("%02x", (unsigned char)*c);
+			printf("\n");
+		}
+	fflush(stdout);
+	_exit(0);
+}
 
 #ifdef CRONIE
 int __wrap_load_database(cron_db *db) {
 	if (!loaded) {
 		loaded = 1;
 		((int (*)(cron_db *))__real_load_database)(db);
+		if (only_entries)
+			print_entries(db);
 	}
 	return 0;
 }
@@ -48,6 +68,8 @@ void __wrap_load_database(cron_db *db) {
 	if (!loaded) {
 		loaded = 1;
 		__real_load_database(db);
+		if (only_entries)
+			print_entries(db);
 	}
 }
 #endif
@@ -134,9 +156,10 @@ int main(int argc, char *argv[]) {
 #else
 	char *arguments[] = {"cron", "-f", NULL};
 #endif
-	if (argc != 3)
-		return 2;
-	now = atoll(argv[1]);
-	end = atoll(argv[2]);
+	only_entries = argc == 1;
+	if (argc == 3) {
+		now = atoll(argv[1]);
+		end = atoll(argv[2]);
+	}
 	return cron_main((int)(sizeof arguments / sizeof *arguments) - 1, arguments);
 }

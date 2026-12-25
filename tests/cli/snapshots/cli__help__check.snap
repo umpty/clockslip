@@ -37,6 +37,7 @@ Options:
 Kinds of findings:
   invalid          The system refuses the schedule
   ignored          The system does not read the file, the line or a part of it
+  no-command       The line has no command to run
   never            No time comes that matches the schedule
   dst-skipped      A change of the clock makes the system skip a run
   dst-repeated     A change of the clock makes the system run it twice

@@ -7,11 +7,12 @@ RUN curl -fsSL https://github.com/cronie-crond/cronie/archive/refs/tags/cronie-$
   && autoreconf -fi > /dev/null 2>&1 \
   && ./configure --without-pam --without-selinux --without-audit --sysconfdir=/etc --localstatedir=/var > /dev/null \
   && make > /dev/null 2>&1
-COPY cron.c cron.py /
+COPY cron.c cron.py crontabs.py /
 RUN gcc -w -O2 -DHAVE_CONFIG_H -DCRONIE -I. -Isrc -Dmain=cron_main -c \
     src/cron.c src/database.c src/user.c src/entry.c src/env.c src/misc.c src/pw_dup.c cronie_common.c \
   && gcc -w -O2 -DHAVE_CONFIG_H -DCRONIE -I. -Isrc -o /cron /cron.c \
     cron.o database.o user.o entry.o env.o misc.o pw_dup.o cronie_common.o \
     -Wl,--wrap=load_database,--wrap=check_orphans,--wrap=time,--wrap=gettimeofday,--wrap=sleep,--wrap=log_it,--wrap=pselect,--wrap=select
 RUN mkdir -p /var/spool/cron
+ENV SPOOL=/var/spool/cron
 CMD ["python3", "/cron.py"]

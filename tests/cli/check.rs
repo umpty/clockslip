@@ -384,7 +384,7 @@ TZ=UTC
 CRON_TZ=america/new_york
 CRON_TZ=\"CET-1CEST,M3.5.0,M10.5.0/3\"
 RANDOM_DELAY=45
--30 2 * * * job
+30 2 * * * job
 CRON_TZ=
 30 2 * * * last";
     let folder = Folder::new(&[("crontab", crontab)]);
@@ -709,5 +709,121 @@ fn reports_timers_that_older_versions_of_systemd_stop() {
             santiago,
             "Santiago {schedule}"
         );
+    }
+}
+
+/// The answers of Debian's cron and of cronie to each file are those of the
+/// comparison, which leaves out files as long as these.
+#[test]
+fn reads_only_the_files_that_cron_reads() {
+    let long = |length: usize| format!("1 5 * * * {}\n", "x".repeat(length));
+    let many = |lines: usize| "\n".repeat(lines) + "2 5 * * * job\n";
+    for (content, debian, cronie, said) in [
+        (
+            "1 5 * * * a\r\n\r\n2 5 * * * b\r\n".to_owned(),
+            0,
+            2,
+            "instead of five",
+        ),
+        (
+            "1 5 * * * a\n\x0c\n2 5 * * * b\n".to_owned(),
+            0,
+            2,
+            "instead of five",
+        ),
+        ("1 5 * * * a\n \t\n2 5 * * * b\n".to_owned(), 2, 2, ""),
+        ("-1 5 * * * a\n".to_owned(), 0, 0, "refuses it"),
+        (long(998), 1, 1, ""),
+        (long(999), 0, 1, "longer than 998 characters"),
+        (long(1005), 0, 1, "longer than 998 characters"),
+        (many(10_002), 1, 1, ""),
+        (many(10_003), 0, 1, "more than 10000 lines"),
+        (
+            format!("#{}\n1 5 * * * a\n", "x".repeat(33_000)),
+            1,
+            0,
+            "a comment is longer",
+        ),
+        (
+            "A=b\n".repeat(1001) + "1 5 * * * a\n",
+            1,
+            0,
+            "more than 1000 variables",
+        ),
+    ] {
+        let folder = Folder::new(&[("crontab", &content)]);
+        for (cron, expected) in [("debian", debian), ("cronie", cronie)] {
+            let run = folder.run(&["next", "--json", "--cron", cron, "crontab"]);
+            let read = run.json();
+            let read = read.iter().filter(|job| job["when"].is_null()).count();
+            let start = content.chars().take(40).collect::<String>();
+            assert_eq!(read, expected, "{cron} {start:?}: {}", run.stderr);
+            if read == 0 {
+                let run = folder.run(&["check", "--cron", cron, "crontab"]);
+                assert_eq!(run.code, Some(1), "{cron} {start:?}");
+                assert!(
+                    run.stdout.contains(said),
+                    "{cron} {start:?}: {}",
+                    run.stdout
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_permitted_mistake_still_stops_the_whole_file() {
+    let folder = Folder::new(&[(
+        "crontab",
+        "0 5 * * * good\n# clockslip: allow invalid\n61 5 * * * bad\n",
+    )]);
+    let run = folder.run(&["next", "crontab"]);
+    assert_eq!(run.stderr, "");
+    assert!(
+        run.stdout.starts_with("cron ignores the whole file"),
+        "{}",
+        run.stdout
+    );
+    let run = folder.run(&["next", "--cron", "cronie", "crontab"]);
+    assert!(run.stdout.contains("05:00"), "{}", run.stdout);
+}
+
+#[test]
+fn reports_an_empty_command() {
+    let folder = Folder::new(&[
+        ("cron.d/a", "1 5 * * * root \n"),
+        ("crontab", "1 5 * * *\n"),
+    ]);
+    let run = folder.run(&["check"]);
+    assert_eq!(run.code, Some(1));
+    assert_eq!(
+        run.stdout.matches(": no-command: ").count(),
+        2,
+        "{}",
+        run.stdout
+    );
+}
+
+/// Tried with systemd 257.13.
+#[test]
+fn reports_steps_of_months_that_older_versions_of_systemd_cannot_finish() {
+    let ask = |schedule: &str| {
+        let arguments = [
+            "-e",
+            schedule,
+            "--system",
+            "systemd",
+            "--timezone",
+            "Europe/Berlin",
+        ];
+        findings(&arguments).0.contains(&"timer-stops".to_owned())
+    };
+    for (schedule, stops) in [
+        ("*-1/5-1 02:30", true),
+        ("*-2/5-1 02:30", false),
+        ("*-1/7-1 02:30", false),
+        ("*-1..12/5-1 02:30", false),
+    ] {
+        assert_eq!(ask(schedule), stops, "{schedule}");
     }
 }
