@@ -28,10 +28,11 @@ The arguments are the comparison, the number of cases, and a seed. `compare/run 
 |---|---|
 | `debian`, `cronie`, `systemd`, `kubernetes` | The runs of random schedules, most of them around changes of the clock |
 | `debian-crontabs`, `cronie-crontabs` | The lines of random crontabs that cron reads |
+| `systemd-timers` | The lines of random timer units that systemd ignores, and the units that it refuses |
 | `old-systemd` | Which timers systemd 257 ends, and after which run |
 
 - For cron, `compare/cron.c` is linked with the object files of the real source, except the one that starts processes. It gives the main loop a clock of its own and prints the jobs that the loop starts.
-- For systemd it is `systemd-analyze calendar`, and for Kubernetes the version of `robfig/cron` that Kubernetes uses.
+- For systemd it is `systemd-analyze calendar` and `systemd-analyze verify`, and for Kubernetes the version of `robfig/cron` that Kubernetes uses.
 
 Known to differ, and left out by `examples/cases.rs`:
 
@@ -47,3 +48,5 @@ Not looked at, because a file does not show it:
 
 - Whether the user in a system crontab exists. Debian's cron drops the whole file when one does not. A name that no user can have is reported.
 - The owner and the mode of a crontab.
+- Whether a service with the name of the timer exists.
+- The other sections of a timer, except settings there that belong in `[Timer]`.

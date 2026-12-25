@@ -2,6 +2,9 @@
 
 mod notation;
 mod old;
+mod span;
+
+pub use span::{TimeSpan, time_span};
 
 use std::rc::Rc;
 
@@ -322,46 +325,6 @@ pub fn runs(
         }
     };
     Runs::new(expression, Rc::clone(zone), habit, after).take_while(move |run| run.at < end)
-}
-
-/// The units of a time span, in seconds. A number alone is in seconds.
-const TIME_UNITS: [(&[&str], f64); 8] = [
-    (&["usec", "us"], 1e-6),
-    (&["msec", "ms"], 1e-3),
-    (&["seconds", "second", "sec", "s", ""], 1.0),
-    (&["minutes", "minute", "min", "m"], 60.0),
-    (&["hours", "hour", "hr", "h"], 3600.0),
-    (&["days", "day", "d"], 86_400.0),
-    (&["weeks", "week", "w"], 604_800.0),
-    (&["months", "month", "M"], 2_629_800.0),
-];
-
-/// Reads a time span such as `1h 30min`, in seconds.
-pub fn time_span(text: &str) -> Option<u64> {
-    let mut rest = text.trim();
-    let mut total = 0.0;
-    if rest.is_empty() {
-        return None;
-    }
-    while !rest.is_empty() {
-        let split = |rest: &str, inside: fn(char) -> bool| {
-            rest.find(|character| !inside(character))
-                .unwrap_or(rest.len())
-        };
-        let (number, after) = rest.split_at(split(rest, |c| c.is_ascii_digit() || c == '.'));
-        let after = after.trim_start();
-        let (unit, after) = after.split_at(split(after, |c| c.is_ascii_alphabetic()));
-        let number: f64 = number.parse().ok()?;
-        let (_, seconds) = TIME_UNITS.iter().find(|(names, _)| names.contains(&unit))?;
-        total += number * seconds;
-        rest = after.trim_start();
-    }
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a number that is too large becomes the largest one"
-    )]
-    Some(total as u64)
 }
 
 /// The values below 64 that a list of components matches, as a set of bits.

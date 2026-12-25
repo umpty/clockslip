@@ -5,10 +5,11 @@ use std::rc::Rc;
 
 use clockslip::civil::{DAY, SECOND};
 use clockslip::crontab::{self, Kind};
+use clockslip::finding::Finding;
 use clockslip::found::{Defaults, Found};
 use clockslip::job::System;
-use clockslip::systemd;
 use clockslip::zone::{Zone, Zones};
+use clockslip::{systemd, timer};
 
 use crate::answers::answers;
 
@@ -94,6 +95,52 @@ fn agrees_with_debian_crontabs() {
 #[test]
 fn agrees_with_cronie_crontabs() {
     compare(System::Cronie, "cronie-crontabs.txt");
+}
+
+/// The lines of `[Timer]` that systemd ignores, and the timers that it refuses.
+#[test]
+fn agrees_with_systemd_timers() {
+    let answers = answers("systemd-timers.txt");
+    let mut wrong = Vec::new();
+    for line in answers.lines() {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [content, ignored, refused] = fields[..] else {
+            panic!("{line}: three fields are expected");
+        };
+        let content = String::from_utf8(from_hex(content)).expect("it is UTF-8");
+        let mut found = Found::default();
+        let defaults = defaults(System::Debian);
+        timer::read(&Rc::from("case.timer"), &content, &defaults, &mut found);
+        let of_file = |finding: &&Finding| finding.expression.as_deref() == Some("");
+        let own_refused = found.findings.iter().any(|finding| of_file(&finding));
+        let of_line = |finding: &&Finding| finding.code.stops() && !of_file(finding);
+        let of_line = found.findings.iter().filter(of_line);
+        let own: Vec<usize> = of_line.map(|finding| finding.place.line).collect();
+        let expected: Vec<usize> = ignored
+            .split_whitespace()
+            .map(|line| line.parse().expect("a number"))
+            .collect();
+        // systemd names the last line of those that go on in the next.
+        let same = if content.contains('\\') {
+            own.len() == expected.len()
+        } else {
+            own == expected
+        };
+        if !same || own_refused != (refused == "1") {
+            wrong.push(format!(
+                "{content:?}\n  {expected:?} {refused} but we say {own:?} {own_refused}"
+            ));
+        }
+    }
+    println!(
+        "systemd-timers.txt: {} of {} differ",
+        wrong.len(),
+        answers.lines().count()
+    );
+    assert!(answers.lines().count() > 100, "too few answers");
+    wrong.sort_by_key(String::len);
+    wrong.truncate(SHOWN);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// The timers that the versions of systemd from before December 2026 end, and

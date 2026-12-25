@@ -83,9 +83,7 @@ pub fn read(name: &Rc<str>, content: &str, kind: Kind, defaults: &Defaults, foun
             job.idle = Some(reason.to_owned());
         }
     }
-    found.jobs.append(&mut read.jobs);
-    found.findings.append(&mut read.findings);
-    found.problems.append(&mut read.problems);
+    found.append(read);
 }
 
 struct Reader<'a> {

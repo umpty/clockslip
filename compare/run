@@ -6,19 +6,20 @@
 #        compare/run --record [comparison]
 #
 # The runs: debian, cronie, systemd, kubernetes.
-# What is accepted: debian-crontabs, cronie-crontabs.
+# What is accepted: debian-crontabs, cronie-crontabs, systemd-timers.
 # The timers that systemd from before December 2026 ends: old-systemd.
 #
 # With --record the answers in tests/answers are written again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-comparisons='debian cronie systemd kubernetes debian-crontabs cronie-crontabs old-systemd'
+comparisons='debian cronie systemd kubernetes debian-crontabs cronie-crontabs systemd-timers old-systemd'
 
 answers() {
   local name=$1 number=$(($2 / 4)) seed=$(($3 * 4)) directory=$4 part system script='' version=''
   case $name in
     *-crontabs) system=${name%-crontabs} script=/crontabs.py ;;
+    systemd-timers) system=systemd script=/units.py ;;
     old-systemd) system=systemd script=/stopping.py ;;
     *) system=$name ;;
   esac
