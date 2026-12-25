@@ -1,0 +1,9 @@
+ARG VERSION=v1.38.0
+FROM registry.k8s.io/etcd:3.6.5-0 AS etcd
+FROM registry.k8s.io/kube-apiserver:$VERSION AS server
+FROM debian:sid-slim
+RUN apt-get -qq update && apt-get -qq install -y --no-install-recommends openssl python3 tzdata > /dev/null
+COPY --from=etcd /usr/local/bin/etcd /
+COPY --from=server /usr/local/bin/kube-apiserver /
+COPY manifests.py /
+RUN openssl genrsa -out /key.pem 2048 2> /dev/null

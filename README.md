@@ -114,9 +114,18 @@ When cron makes up for times that are left out, it waits 10 seconds after each m
 
 In both crons a day field that starts with `*`, such as `*/2`, makes that both have to match.
 
-This comes from the programs, not from their manuals. Random schedules, most of them around changes of the clock in 14 time zones, were given to clockslip and to the real thing: the main loop of Debian's cron 3.0pl1-197 and of cronie 1.8.0 on a simulated clock, `systemd-analyze calendar` of systemd 263, and the cron package of Kubernetes. In the last comparison, of 16,000 schedules for each of the first three and 40,000 for Kubernetes, every run and every refusal was the same. [CONTRIBUTING.md](CONTRIBUTING.md#comparison) tells how to repeat it, and which cases are known to differ. GitHub does not publish its scheduler, so there clockslip follows the documentation.
+This comes from the programs, not from their manuals. Random schedules, most of them around changes of the clock in 14 time zones, were given to clockslip and to the real thing: the main loop of Debian's cron 3.0pl1-197 and of cronie 1.8.0 on a simulated clock, `systemd-analyze calendar` of systemd 263, and the cron package of Kubernetes. In the last comparison, of 16,000 schedules for each of the first three and 40,000 for Kubernetes, every run and every refusal was the same.
 
-What is accepted was compared too. Of 32,000 random crontabs for each cron, with carriage returns, zero bytes, open quotes and lines of every length, clockslip read exactly the lines that cron read. Of 24,000 random timer units it refused exactly those that systemd 263 refuses, and named every line that systemd ignores. Debian's cron drops a whole file for one mistake, cronie only the line, and systemd a timer with no valid time left, such as one with `OnCalender=daily`.
+What is accepted was compared too, with random files. In the last comparison there was no difference:
+
+| Files | Compared with |
+|---|---|
+| 32,000 crontabs for each cron | The lines that Debian's cron and cronie read |
+| 24,000 timers | The settings that `systemd-analyze verify` ignores, and the timers that it refuses |
+| 40,000 CronJobs | What the API server of Kubernetes 1.38 refuses |
+| 40,000 workflows | The mistakes that the parser in GitHub's language server finds |
+
+[CONTRIBUTING.md](CONTRIBUTING.md#comparison) tells how to repeat it, which cases are known to differ, and what is not looked at. GitHub does not publish its scheduler, so there clockslip follows the documentation.
 
 ### Speed
 

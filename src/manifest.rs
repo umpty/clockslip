@@ -6,11 +6,14 @@ use crate::cron::Refused;
 use crate::finding::{Code, Finding};
 use crate::found::{Defaults, Entry, Found, TEMPLATE, Text};
 use crate::job::System;
+use crate::yaml;
 use crate::yaml::{Broken, Node};
-use crate::{yaml, zone};
+use crate::zone::Zone;
 
 /// The controller looks for work every 10 seconds.
 const SHORTEST_DEADLINE: i64 = 10;
+const VERSION: &str = "batch/v1";
+const LONGEST_NAME: usize = 52;
 
 pub fn read(
     name: &Rc<str>,
@@ -47,33 +50,45 @@ fn object(object: &Node, text: &Text, defaults: &Defaults, found: &mut Found) {
         return;
     }
     let version = version.and_then(|version| version.text());
-    if !version.is_some_and(|version| version.starts_with("batch/")) {
+    if version.is_some_and(|version| version.contains('.')) {
+        // A kind of someone else with the same name.
         return;
     }
-    let system = System::Kubernetes;
-    let Some((schedule, expression)) = schedule.and_then(|node| Some((node, node.text()?))) else {
-        if schedule.is_none() && !found.named {
+    if version.is_none() && !found.named {
+        found.leave_out(&text.place(object.line), "it has no apiVersion");
+        return;
+    }
+    if version != Some(VERSION) {
+        let version = version.unwrap_or_default();
+        let reason = format!("there is no CronJob in apiVersion {version:?}. It is {VERSION}");
+        found.refuse(text, object.line, System::Kubernetes, "", &Refused(reason));
+        return;
+    }
+    let schedule = schedule.filter(|node| !node.is_null());
+    let Some(schedule) = schedule else {
+        if found.named {
+            let missing = Refused("spec.schedule is missing".to_owned());
+            found.refuse(text, object.line, System::Kubernetes, "", &missing);
+        } else {
             let reason = "it has no schedule. A patch for a CronJob can be like that";
             found.leave_out(&text.place(object.line), reason);
-            return;
         }
-        let missing = Refused("spec.schedule is missing".to_owned());
-        found.refuse(text, object.line, system, "", &missing);
         return;
     };
-    let zone = match value("timeZone").map(|node| (node, node.text().unwrap_or_default())) {
-        None | Some((_, "null" | "~")) => Rc::clone(&defaults.controller),
-        Some((node, name)) => match find_zone(name, &defaults.zones) {
-            Ok(zone) => zone,
-            Err(refused) => {
-                found.refuse(text, node.line, system, expression, &refused);
-                return;
-            }
-        },
-    };
-    let name = object.get("metadata").and_then(|data| data.get("name"));
+    let expression = schedule.text().unwrap_or_default();
+    let metadata = object.get("metadata");
+    let mut refused = mistakes(metadata, spec, found.named);
+    let zone = zone(value("timeZone"), defaults).unwrap_or_else(|mistake| {
+        refused.push(mistake);
+        Rc::clone(&defaults.controller)
+    });
+    for (line, reason) in &refused {
+        let line = line.unwrap_or(object.line);
+        found.refuse(text, line, System::Kubernetes, expression, reason);
+    }
+    let name = metadata.and_then(|data| data.get("name"));
     let entry = Entry {
-        system,
+        system: System::Kubernetes,
         expression,
         zone: &zone,
         line: schedule.line,
@@ -82,12 +97,13 @@ fn object(object: &Node, text: &Text, defaults: &Defaults, found: &mut Found) {
     let Some(job) = found.add(text, entry, &defaults.zones) else {
         return;
     };
-    if value("suspend").and_then(|node| node.text()) == Some("true") {
+    if !refused.is_empty() {
+        job.idle = Some("Kubernetes refuses the CronJob".to_owned());
+    } else if value("suspend").and_then(|node| node.boolean()) == Some(true) {
         job.idle = Some("suspended".to_owned());
     }
-    let deadline = value("startingDeadlineSeconds");
-    let deadline = deadline.and_then(|node| node.text()?.parse::<i64>().ok());
-    if let Some(seconds) = deadline.filter(|seconds| *seconds < SHORTEST_DEADLINE)
+    let deadline = value("startingDeadlineSeconds").and_then(|node| node.integer());
+    if let Some(seconds) = deadline.filter(|seconds| (0..SHORTEST_DEADLINE).contains(seconds))
         && !job.allowed.contains(&Code::ShortDeadline)
     {
         let message = format!(
@@ -99,20 +115,88 @@ fn object(object: &Node, text: &Text, defaults: &Defaults, found: &mut Found) {
     }
 }
 
+/// A mistake and its line, which is that of the object when nothing is there.
+type Mistake = (Option<usize>, Refused);
+
+/// What Kubernetes refuses besides the schedule and its time zone.
+fn mistakes(metadata: Option<&Rc<Node>>, spec: Option<&Rc<Node>>, named: bool) -> Vec<Mistake> {
+    let mut mistakes = Vec::new();
+    let mut add = |node: &Node, reason: String| mistakes.push((Some(node.line), Refused(reason)));
+    let of_metadata = |name| {
+        let node = metadata.and_then(|data| data.get(name));
+        node.filter(|node| !node.is_null() && node.text() != Some(""))
+    };
+    let name = of_metadata("name");
+    if let Some(name) = name.filter(|name| !is_name(name)) {
+        add(
+            name,
+            format!(
+                "metadata.name has to be of at most {LONGEST_NAME} small letters, digits, - and ."
+            ),
+        );
+    }
+    let of_spec = |name| {
+        spec.and_then(|spec| spec.get(name))
+            .filter(|node| !node.is_null())
+    };
+    if let Some(node) = of_spec("startingDeadlineSeconds")
+        && node.integer().is_none_or(|seconds| seconds < 0)
+    {
+        add(
+            node,
+            "startingDeadlineSeconds has to be a whole number from 0".to_owned(),
+        );
+    }
+    if let Some(node) = of_spec("suspend").filter(|node| node.boolean().is_none()) {
+        add(node, "suspend has to be true or false".to_owned());
+    }
+    if let Some(node) = of_spec("concurrencyPolicy")
+        && !matches!(node.text(), Some("" | "Allow" | "Forbid" | "Replace"))
+    {
+        add(
+            node,
+            "concurrencyPolicy has to be Allow, Forbid or Replace".to_owned(),
+        );
+    }
+    // A patch can say elsewhere which job it is for.
+    if named && name.is_none() && of_metadata("generateName").is_none() {
+        mistakes.push((None, Refused("metadata.name is missing".to_owned())));
+    }
+    mistakes
+}
+
+/// Whether a `CronJob` can have this name. The names of its jobs are longer.
+fn is_name(node: &Node) -> bool {
+    let is_inside = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-';
+    let is_part = |part: &str| {
+        !part.is_empty()
+            && !part.starts_with('-')
+            && !part.ends_with('-')
+            && part.bytes().all(is_inside)
+    };
+    let is_text = !(node.plain && (node.integer().is_some() || node.boolean().is_some()));
+    let name = node.text().filter(|_| is_text);
+    name.is_some_and(|name| name.len() <= LONGEST_NAME && name.split('.').all(is_part))
+}
+
+fn zone(node: Option<&Rc<Node>>, defaults: &Defaults) -> Result<Rc<Zone>, Mistake> {
+    let Some(node) = node.filter(|node| !node.is_null()) else {
+        return Ok(Rc::clone(&defaults.controller));
+    };
+    let refused = |reason: String| (Some(node.line), Refused(reason));
+    let name = node.text().unwrap_or_default();
+    if name.is_empty() || name.eq_ignore_ascii_case("local") {
+        return Err(refused(
+            "timeZone has to be a name such as Etc/UTC".to_owned(),
+        ));
+    }
+    let zone = defaults.zones.find(name);
+    zone.map_err(|unknown| refused(unknown.describe(name)))
+}
+
 /// Whether another program puts the value there. envsubst and `OpenShift` do it
 /// for names after a dollar sign.
 fn is_filled_in(node: &Node, text: &Text) -> bool {
     let has_name = |value: &str| value.contains("${") || value.contains("$(");
     text.is_filled_in(node) || node.text().is_some_and(has_name)
-}
-
-fn find_zone(name: &str, zones: &zone::Zones) -> Result<Rc<zone::Zone>, Refused> {
-    if name.is_empty() || name.eq_ignore_ascii_case("local") {
-        return Err(Refused(
-            "timeZone has to be a name such as Etc/UTC".to_owned(),
-        ));
-    }
-    zones
-        .find(name)
-        .map_err(|unknown| Refused(unknown.describe(name)))
 }

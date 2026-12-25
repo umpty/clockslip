@@ -247,6 +247,113 @@ fn names_the_time_zone_that_was_assumed() {
     }
 }
 
+/// The answers of the API server.
+#[test]
+fn reports_what_kubernetes_refuses() {
+    let folder = Folder::new(&[]);
+    let ask = |lines: &str| {
+        let job = format!("kind: CronJob\n{lines}\n");
+        let run = folder.run_with_input(&["check", "-q", "-"], &job);
+        assert_eq!(
+            run.code,
+            Some(i32::from(!run.stdout.is_empty())),
+            "{}",
+            run.stderr
+        );
+        run.stdout
+    };
+    let job = |name: &str, spec: &str| {
+        format!(
+            "apiVersion: batch/v1\nmetadata: {{name: {name}}}\nspec: {{schedule: 17 5 * * *{spec}}}"
+        )
+    };
+    let longest = "a".repeat(52);
+    for right in [
+        job(&longest, ""),
+        job("a.b-1", ", suspend: Off, timeZone: ~"),
+        job(
+            "a",
+            ", startingDeadlineSeconds: 1e2, concurrencyPolicy: Forbid",
+        ),
+        job("a", ", startingDeadlineSeconds: 0x10, suspend: null"),
+        job("a", "").replace("batch/v1", "example.com/v1"),
+    ] {
+        assert_eq!(ask(&right), "", "{right}");
+    }
+    for (wrong, said) in [
+        (job(&format!("{longest}a"), ""), "metadata.name has to be"),
+        (job("A", ""), "metadata.name has to be"),
+        (job("7", ""), "metadata.name has to be"),
+        (job("", ""), "metadata.name is missing"),
+        (
+            job("a", ", suspend: \"true\""),
+            "suspend has to be true or false",
+        ),
+        (
+            job("a", ", startingDeadlineSeconds: -1"),
+            "a whole number from 0",
+        ),
+        (
+            job("a", ", startingDeadlineSeconds: \"600\""),
+            "a whole number from 0",
+        ),
+        (
+            job("a", ", startingDeadlineSeconds: 1.5"),
+            "a whole number from 0",
+        ),
+        (
+            job("a", ", concurrencyPolicy: allow"),
+            "Allow, Forbid or Replace",
+        ),
+        (job("a", ", timeZone: \"null\""), "no time zone \"null\""),
+        (
+            job("a", "").replace("v1", "v1beta1"),
+            "no CronJob in apiVersion \"batch/v1beta1\"",
+        ),
+    ] {
+        let found = ask(&wrong);
+        assert!(
+            found.contains(": invalid: ") && found.contains(said),
+            "{wrong}: {found}"
+        );
+    }
+}
+
+/// The answers of the parser in GitHub's language server.
+#[test]
+fn reports_what_github_refuses() {
+    let ask = |on: &str| {
+        let folder = Folder::new(&[(".github/workflows/a.yml", &format!("on:\n  {on}\n"))]);
+        folder.run(&["check", "-q", "--from", FROM]).stdout
+    };
+    assert_eq!(ask("schedule: [&a {cron: 17 5 * * *}, *a]"), "");
+    for (on, said) in [
+        (
+            "Schedule: [{cron: 17 5 * * *}]",
+            "the name of the event is schedule",
+        ),
+        (
+            "<<: {schedule: [{cron: 17 5 * * *}]}",
+            "does not merge maps",
+        ),
+        (
+            "schedule: [{<<: {cron: 17 5 * * *}}]",
+            "cron and timezone, not \"<<\"",
+        ),
+        (
+            "schedule: [{cron: 17 5 * * *, cron: 17 6 * * *}]",
+            "cron is there twice",
+        ),
+        ("schedule: []\n  schedule: []", "schedule is there twice"),
+        (
+            "schedule: [{cron: '17 5 * * * '}]",
+            "a space stands before or after it",
+        ),
+    ] {
+        assert!(ask(on).contains(said), "{on}: {}", ask(on));
+    }
+}
+
 #[test]
 fn a_suspended_job_has_no_trouble_with_the_clock() {
     let job = "apiVersion: batch/v1\nkind: CronJob\n\
@@ -267,14 +374,15 @@ apiVersion: batch/v1
 kind: List
 items:
 - &a {apiVersion: batch/v1, spec: {schedule: 61 5 * * *}}
-- &b {kind: CronJob, apiVersion: v1}
+- &b {kind: CronJob, apiVersion: example.com/v1}
 - &c {<<: [*a, *b]}
 - {<<: *c, spec: {schedule: 62 5 * * *}}
+- {<<: *c, spec: {schedule: 17 5 * * *, <<: {schedule: 63 5 * * *}}}
 ",
     )]);
     let run = folder.run(&["check", "-q"]);
     let lines: Vec<&str> = run.stdout.lines().collect();
-    assert_eq!(lines.len(), 2, "{}", run.stdout);
+    assert_eq!(lines.len(), 3, "{}", run.stdout);
     assert!(
         lines[0].starts_with("a.yaml:4: invalid: 61 5"),
         "{}",
@@ -284,6 +392,13 @@ items:
         lines[1].starts_with("a.yaml:7: invalid: 62 5"),
         "{}",
         lines[1]
+    );
+
+    // What comes later wins for Kubernetes, also when it is merged in.
+    assert!(
+        lines[2].starts_with("a.yaml:8: invalid: 63 5"),
+        "{}",
+        lines[2]
     );
 
     let mut deep = "a: &a0 {x: y}\n".to_owned();

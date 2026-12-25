@@ -667,8 +667,8 @@ jobs:
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-    name: \"a
-  b\"
+    labels: {a: \"a
+  b\"}
 spec:
     schedule: '17 5 * * *'
     list:
