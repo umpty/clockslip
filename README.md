@@ -63,7 +63,7 @@ Say `--cron cronie` for a machine with Fedora, Red Hat, SUSE or Arch. Without it
 
 ### In CI
 
-`clockslip check` exits with 0 when it finds nothing, 1 when it finds something and 3 when it could not read a file. `--json` writes one object per finding. A comment on the line or right above it permits a finding, and `--allow` permits a kind everywhere:
+`clockslip check` exits with 0 when it finds nothing, 1 when it finds something and 3 when it could not read a file. `--json` writes one object per finding. A comment on the line or right above it permits a finding, and `--allow` permits kinds everywhere:
 
 ```yaml
     # clockslip: allow github-delay

@@ -27,7 +27,8 @@ Options:
       --from <TIME>            Look ahead from this time instead of now, such as
                                2027-03-14 or 2027-03-14T01:00:00-05:00
       --json                   Write one JSON object per line
-      --allow <KIND>           Leave out findings of this kind
+      --allow <KINDS>          Leave out findings of these kinds, separated by
+                               commas
       --same-minute <NUMBER>   Report when this many jobs start at the same
                                minute [default: 5]
   -q, --quiet                  Write only findings and errors

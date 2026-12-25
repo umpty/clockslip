@@ -108,8 +108,13 @@ struct Next {
 struct Check {
     #[command(flatten)]
     selection: Selection,
-    /// Leave out findings of this kind
-    #[arg(long, value_name = "KIND", hide_possible_values = true)]
+    /// Leave out findings of these kinds, separated by commas
+    #[arg(
+        long,
+        value_name = "KINDS",
+        value_delimiter = ',',
+        hide_possible_values = true
+    )]
     allow: Vec<Code>,
     /// Report when this many jobs start at the same minute
     #[arg(long, value_name = "NUMBER", default_value = "5", value_parser = clap::value_parser!(u16).range(2..))]

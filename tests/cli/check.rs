@@ -545,7 +545,7 @@ fn a_comment_or_an_option_permits_a_finding() {
     assert_eq!(run.stdout.lines().count(), 1, "{}", run.stdout);
     assert!(run.stdout.starts_with("a.cron:4: day-or"), "{}", run.stdout);
     assert_eq!(run.stderr, "clockslip: 3 schedules, 1 finding\n");
-    let run = folder.run(&["check", "-q", "--from", FROM, "--allow", "day-or"]);
+    let run = folder.run(&["check", "-q", "--from", FROM, "--allow", "never,day-or"]);
     assert_eq!(
         (run.code, run.stdout.as_str(), run.stderr.as_str()),
         (Some(0), "", "")
