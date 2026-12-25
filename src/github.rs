@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use crate::cron::{Cron, Field, Range, Refused, Unit};
 use crate::engine::{Calendar, Habit, LeftOut, Repeated, Runs};
+use crate::vixie::LARGEST_JUMP;
 use crate::zone::Zone;
 
 pub fn read(text: &str) -> Result<Cron, Refused> {
@@ -96,6 +97,6 @@ pub fn habit(cron: &Cron) -> Habit {
         } else {
             Repeated::Once
         },
-        limit: i64::MAX,
+        limit: LARGEST_JUMP,
     }
 }

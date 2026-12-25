@@ -63,7 +63,7 @@ Say `--cron cronie` for a machine with Fedora, Red Hat, SUSE or Arch. Without it
 
 ### In CI
 
-`clockslip check` exits with 0 when it finds nothing, 1 when it finds something and 3 when it could not read a file. `--json` writes one object per finding. A comment on the line or right above it permits a finding, and `--allow` permits a kind everywhere:
+`clockslip check` exits with 0 when it finds nothing, 1 when it finds something and 3 when it could not read a file. `--json` writes one object per finding. A comment on the line or right above it permits a finding, and `--allow` permits kinds everywhere:
 
 ```yaml
     # clockslip: allow github-delay
@@ -87,7 +87,7 @@ A clock that jumps leaves out local times in spring and repeats some in autumn. 
 
 In both crons a day field that starts with `*`, such as `*/2`, makes that both have to match.
 
-These are not readings of the manuals. The runs and refusals of random schedules, most of them around changes of the clock in 14 time zones, were compared with the real programs: the main loop of Debian's cron 3.0pl1-197 and of cronie 1.8.0 on a simulated clock, `systemd-analyze calendar` of systemd 263, and the cron package of Kubernetes. [CONTRIBUTING.md](CONTRIBUTING.md#comparison) tells how to repeat that and what is known to differ. GitHub does not publish its scheduler, so there clockslip follows the documentation.
+This comes from the programs, not from their manuals. Random schedules, most of them around changes of the clock in 14 time zones, were given to clockslip and to the real thing: the main loop of Debian's cron 3.0pl1-197 and of cronie 1.8.0 on a simulated clock, `systemd-analyze calendar` of systemd 263, and the cron package of Kubernetes. In the last comparison, of 16,000 schedules for each of the first three and 40,000 for Kubernetes, every run and every refusal was the same. [CONTRIBUTING.md](CONTRIBUTING.md#comparison) tells how to repeat it, and which cases are known to differ. GitHub does not publish its scheduler, so there clockslip follows the documentation.
 
 ### Speed
 

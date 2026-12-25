@@ -31,7 +31,8 @@ const MOST_RUNS: i64 = 10_000;
 
 const HELP: &str = "\
 Reads crontabs, files in cron.d, systemd timers, CronJobs of Kubernetes and
-workflows of GitHub Actions. A directory is searched for all of them.
+workflows of GitHub Actions. A directory is searched for all of them, without
+following links.
 
 Examples:
   clockslip next /etc/cron.d /usr/lib/systemd/system
@@ -107,8 +108,13 @@ struct Next {
 struct Check {
     #[command(flatten)]
     selection: Selection,
-    /// Leave out findings of this kind
-    #[arg(long, value_name = "KIND", hide_possible_values = true)]
+    /// Leave out findings of these kinds, separated by commas
+    #[arg(
+        long,
+        value_name = "KINDS",
+        value_delimiter = ',',
+        hide_possible_values = true
+    )]
     allow: Vec<Code>,
     /// Report when this many jobs start at the same minute
     #[arg(long, value_name = "NUMBER", default_value = "5", value_parser = clap::value_parser!(u16).range(2..))]
