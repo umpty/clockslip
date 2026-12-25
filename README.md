@@ -70,7 +70,7 @@ Say `--cron cronie` for a machine with Fedora, Red Hat, SUSE or Arch. Without it
     - cron: '0 3 * * *'
 ```
 
-`clockslip help check` lists all kinds, among them `never`, `invalid`, `uneven-step`, `short-month`, `zone-ignored` and `same-minute`. Changes of the clock are looked at five years ahead.
+`clockslip help check` lists all kinds, among them `never`, `invalid`, `timer-stops`, `uneven-step`, `short-month`, `zone-ignored` and `same-minute`. Changes of the clock are looked at five years ahead.
 
 ### What each system does
 
@@ -84,6 +84,8 @@ A clock that jumps leaves out local times in spring and repeats some in autumn. 
 | systemd | is lost | runs once, also `*:0/30`, which then pauses for an hour | both have to match |
 | Kubernetes | is lost | runs twice | either is enough |
 | GitHub | runs right after the jump | not documented | either is enough |
+
+Versions of systemd from before December 2026, which are in Debian 13 and Ubuntu 24.04, also stop a timer such as `0/7:00` when the clock goes forward, and it does not start again by itself. `check` reports it as `timer-stops`. The same timer written as `0..23/7:00` runs on.
 
 In both crons a day field that starts with `*`, such as `*/2`, makes that both have to match.
 

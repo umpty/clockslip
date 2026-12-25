@@ -21,6 +21,8 @@ pub enum Code {
     DstSkipped,
     /// A change of the clock makes the system run it twice
     DstRepeated,
+    /// A change of the clock ends a systemd timer
+    TimerStops,
     /// Both day fields are set, and one of them is enough
     DayOr,
     /// Both day fields are set, and both have to match
@@ -31,7 +33,7 @@ pub enum Code {
     UnevenStep,
     /// A time zone is set where the system does not look at it
     ZoneIgnored,
-    /// The time zone does not exist, or stops the timer
+    /// The time zone does not exist
     ZoneUnknown,
     /// GitHub runs a workflow at most every 5 minutes
     GithubInterval,
@@ -51,6 +53,7 @@ impl Code {
             Self::Never => "never",
             Self::DstSkipped => "dst-skipped",
             Self::DstRepeated => "dst-repeated",
+            Self::TimerStops => "timer-stops",
             Self::DayOr => "day-or",
             Self::DayAnd => "day-and",
             Self::ShortMonth => "short-month",

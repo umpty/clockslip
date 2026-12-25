@@ -40,12 +40,13 @@ Kinds of findings:
   never            No time comes that matches the schedule
   dst-skipped      A change of the clock makes the system skip a run
   dst-repeated     A change of the clock makes the system run it twice
+  timer-stops      A change of the clock ends a systemd timer
   day-or           Both day fields are set, and one of them is enough
   day-and          Both day fields are set, and both have to match
   short-month      Not every month has the day
   uneven-step      The step does not divide the hour, the day or the month
   zone-ignored     A time zone is set where the system does not look at it
-  zone-unknown     The time zone does not exist, or stops the timer
+  zone-unknown     The time zone does not exist
   github-interval  GitHub runs a workflow at most every 5 minutes
   github-delay     GitHub delays or drops runs at the start of an hour
   short-deadline   Kubernetes may miss runs with this startingDeadlineSeconds
