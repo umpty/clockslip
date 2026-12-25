@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use crate::civil::{DAY, Date, HOUR, MINUTE, SECOND};
 use crate::cron::{Cron, Field, Range, Refused, Unit, shorthand};
-use crate::engine::{Kind, Run};
+use crate::engine::{Calendar, Kind, Run};
 use crate::zone::Zone;
 
 /// How many years ahead Kubernetes looks for the next run.
@@ -168,7 +168,23 @@ impl Runs {
         }
     }
 
+    /// The next run when the clock does not change on the way there, from the
+    /// start of the month on. Then the steps of the walk do not matter.
+    fn next_in_span(&self, after: i64) -> Option<i64> {
+        let span = &self.zone.spans()[self.zone.span_at(after)];
+        let local = after + span.offset;
+        let date = Date::of(local);
+        let month = Date::new(date.year, date.month, 1).midnight();
+        let last = Date::new(date.year + YEARS_AHEAD, 1, 1).midnight();
+        let until = span.local_end().min(last);
+        let found = self.cron.next(local + 1, until)?;
+        (month >= span.local_start()).then_some(found - span.offset)
+    }
+
     fn next_after(&self, after: i64) -> Option<i64> {
+        if let Some(found) = self.next_in_span(after) {
+            return Some(found);
+        }
         let mut walk = Walk {
             zone: &self.zone,
             at: after.div_euclid(SECOND) * SECOND + SECOND,

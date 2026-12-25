@@ -312,7 +312,7 @@ fn reports_schedules_that_are_refused() {
             "debian",
             "*x 4 * * *",
             &["ignored"],
-            "reads over \"x\" in the minute",
+            "ignores \"x\" in the minute",
         ),
         ("debian", "@Daily", &["invalid"], "not one of @reboot"),
         ("cronie", "*x 1 * * *", &["invalid"], "cannot go on with x"),

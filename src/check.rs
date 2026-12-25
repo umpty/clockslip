@@ -95,7 +95,7 @@ fn check_words(job: &Job, cron: &Cron) -> Option<Finding> {
     let (unit, ignored) =
         units.find_map(|unit| Some((unit, cron.field(unit).ignored.as_ref()?)))?;
     let message = format!(
-        "{} reads over {ignored:?} in the {}",
+        "{} ignores {ignored:?} in the {}",
         job.system.name(),
         unit.name()
     );
