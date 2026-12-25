@@ -1,0 +1,15 @@
+---
+source: tests/cli/next.rs
+expression: run.stdout
+---
+Sat 2027-01-02 00:00 +09:00         Asia/Tokyo        in 4 hours   @daily               deploy/jobs.yaml:8  report
+Sat 2027-01-02 03:00 +01:00         Europe/Berlin     in 15 hours  0 3 * * *            etc/cron.d/backup:4
+Sat 2027-01-02 05:30 +00:00         UTC               in 18 hours  30 5 * * *           .github/workflows/nightly.yml:5  Nightly
+Sat 2027-01-02 05:30 -05:00         America/New_York  in 23 hours  30 5 * * *           .github/workflows/nightly.yml:6  Nightly
+Sun 2027-01-03 04:00 +01:00         Europe/Berlin     in 1 day     Sun 04:00            system/backup.timer.d/more.conf:2
+Mon 2027-01-04 02:00 +00:00         UTC               in 2 days    Mon *-*-* 02:00 UTC  system/backup.timer:9  (up to 1 hour later)
+suspended                                                          @daily               deploy/jobs.yaml:8  asleep
+1h30m after the run before                                         @every 1h30m         deploy/jobs.yaml:19  often
+at boot                                                            @reboot              etc/cron.d/backup:3
+15min after boot                                                   OnBootSec=15min      system/backup.timer:7
+at a time that depends on the unit                                 OnCalendar=%i        system/backup.timer:12

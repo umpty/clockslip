@@ -25,8 +25,73 @@ Run the same command again to update. With Homebrew: `brew install umpty/tap/clo
 ## Usage
 
 ```sh
-clockslip
+clockslip next
 ```
+
+```
+Sat 2026-12-26 00:30 +01:00  Europe/Berlin     in 30 minutes  *:0/30       deploy/sync.timer:2
+Sat 2026-12-26 02:30 +01:00  Europe/Berlin     in 2 hours     30 2 * * *   etc/cron.d/jobs:1
+Sat 2026-12-26 03:00 +00:00  UTC               in 4 hours     0 3 * * *    .github/workflows/nightly.yml:4  Nightly
+Sat 2026-12-26 01:30 -05:00  America/New_York  in 7 hours     30 1 * * *   deploy/report.yaml:6  report
+Mon 2026-12-28 09:00 +01:00  Europe/Berlin     in 2 days      0 9 1-7 * 1  etc/cron.d/jobs:2
+```
+
+It searches the current directory for crontabs, files in `cron.d`, systemd timers, `CronJob` manifests of Kubernetes and workflows of GitHub Actions. To hear what is surprising about them:
+
+```sh
+clockslip check --timezone Europe/Berlin
+```
+
+```
+.github/workflows/nightly.yml:4: github-delay: 0 3 * * *: GitHub is busiest at the start of an hour, and delays or drops runs then. Take another minute
+deploy/report.yaml:6: dst-repeated: 30 1 * * *: 01:30 on 2027-11-07 comes twice in America/New_York, and Kubernetes runs it both times
+deploy/sync.timer:2: dst-skipped: *:0/30: 02:00 and later on 2027-10-31 comes twice in Europe/Berlin, and systemd runs nothing the second time, so the pause is longer there
+etc/cron.d/jobs:2: day-or: 0 9 1-7 * 1: Debian's cron runs it on every day that matches one of the two day fields, not both
+clockslip: 5 schedules, 4 findings
+```
+
+More examples:
+
+```sh
+clockslip next /etc/crontab /etc/cron.d /etc/systemd/system
+crontab -l | clockslip next -
+clockslip next -e '30 2 * * *' --timezone America/New_York --from 2027-03-13
+clockslip next -e 'Mon *-*-* 02:30' --system systemd --count 10
+```
+
+Say `--cron cronie` for a machine with Fedora, Red Hat, SUSE or Arch. Without it a crontab is read the way Debian and Ubuntu do. `--timezone` is the time zone of the machine that will run the crontabs and timers, by default that of yours.
+
+### In CI
+
+`clockslip check` exits with 0 when it finds nothing, 1 when it finds something and 3 when it could not read a file. `--json` writes one object per finding. A comment on the line or right above it permits a finding, and `--allow` permits a kind everywhere:
+
+```yaml
+    # clockslip: allow github-delay
+    - cron: '0 3 * * *'
+```
+
+`clockslip help check` lists all kinds, among them `never`, `invalid`, `uneven-step`, `short-month`, `zone-ignored` and `same-minute`. Changes of the clock are looked at five years ahead.
+
+### What each system does
+
+A clock that jumps leaves out local times in spring and repeats some in autumn. Every system deals with that in its own way:
+
+| | A time that is left out | A time that comes twice | Both day fields set |
+|---|---|---|---|
+| Debian's cron and cronie, fixed time such as `30 2 * * *` | runs right after the jump | runs once | either is enough |
+| The same, when the minute or the hour starts with `*` | is lost | runs twice | either is enough |
+| cronie with `CRON_TZ` | is lost | runs twice | either is enough |
+| systemd | is lost | runs once, also `*:0/30`, which then pauses for an hour | both have to match |
+| Kubernetes | is lost | runs twice | either is enough |
+| GitHub | runs right after the jump | not documented | either is enough |
+
+In both crons a day field that starts with `*`, such as `*/2`, makes that both have to match.
+
+These are not readings of the manuals. The runs and refusals of random schedules, most of them around changes of the clock in 14 time zones, were compared with the real programs: the main loop of Debian's cron 3.0pl1-197 and of cronie 1.8.0 on a simulated clock, `systemd-analyze calendar` of systemd 263, and the cron package of Kubernetes. [CONTRIBUTING.md](CONTRIBUTING.md#comparison) tells how to repeat that and what is known to differ. GitHub does not publish its scheduler, so there clockslip follows the documentation.
+
+### Speed
+
+Checking 10,000 different schedules that run often takes 0.7 seconds of processor time and 20 MB, on an Apple M4 Max. A single schedule takes a few milliseconds.
 
 ## Development
 
@@ -34,7 +99,7 @@ clockslip
 make check
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). `cargo bench` measures the budgets in [docs/brief.md](docs/brief.md).
 
 ## License
 

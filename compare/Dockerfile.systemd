@@ -1,0 +1,5 @@
+ARG VERSION=sid
+FROM debian:$VERSION-slim
+RUN apt-get -qq update && apt-get -qq install -y --no-install-recommends python3 systemd tzdata > /dev/null
+COPY systemd.py /
+CMD ["python3", "/systemd.py"]

@@ -1,0 +1,13 @@
+---
+source: tests/cli/check.rs
+expression: run.stdout + &run.stderr
+---
+crontab:1: zone-ignored: Debian's cron does not know CRON_TZ. The schedules stay in the time zone of the machine
+crontab:2: zone-ignored: TZ=UTC is the time zone of the commands. The schedules stay in that of the machine
+crontab:4: invalid: 0 5 * * *: Debian's cron refuses it: the command is missing
+crontab:5: invalid: 0 5 * * *: Debian's cron refuses it: the command starts with *. Cron has five fields, and none for seconds
+crontab:6: zone-ignored: Debian's cron does not know CRON_TZ. The schedules stay in the time zone of the machine
+crontab:7: zone-ignored: Debian's cron does not know CRON_TZ. The schedules stay in the time zone of the machine
+crontab:9: invalid: -30 2 * * *: Debian's cron refuses it: minute -30: cannot read -30
+crontab:11: ignored: Debian's cron ignores the file, because its last line does not end with a line break
+clockslip: 2 schedules, 8 findings

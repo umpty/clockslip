@@ -1,0 +1,159 @@
+//! What the readers of the file formats share.
+
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use clap::ValueEnum;
+
+use crate::cron::Refused;
+use crate::finding::{Code, Finding};
+use crate::job::{self, Job, Place, System};
+use crate::zone::{Zone, Zones};
+
+/// What holds for schedules that do not say it themselves.
+pub struct Defaults {
+    pub zones: Zones,
+    /// The zone of the machine that runs the crontabs and timers.
+    pub machine: Rc<Zone>,
+    /// The zone of the controller manager of Kubernetes.
+    pub controller: Rc<Zone>,
+    pub utc: Rc<Zone>,
+    /// The cron that reads the crontabs.
+    pub cron: System,
+}
+
+/// What was found in the files.
+#[derive(Debug, Default)]
+pub struct Found {
+    pub jobs: Vec<Job>,
+    pub findings: Vec<Finding>,
+    /// What could not be read.
+    pub problems: Vec<String>,
+    /// Files in a directory that were left out on purpose.
+    pub skipped: Vec<String>,
+}
+
+/// A file with its lines, for places and for the comments that permit
+/// something.
+pub struct Text<'a> {
+    pub name: &'a Rc<str>,
+    pub lines: Vec<&'a str>,
+    /// The codes in `clockslip: allow` comments, by line.
+    permits: BTreeMap<usize, Vec<Code>>,
+}
+
+impl<'a> Text<'a> {
+    pub fn new(name: &'a Rc<str>, content: &'a str, problems: &mut Vec<String>) -> Self {
+        let lines: Vec<&str> = content.lines().collect();
+        let mut permits: BTreeMap<usize, Vec<Code>> = BTreeMap::new();
+        for (line, text) in (1..).zip(&lines) {
+            let Some((_, names)) = text.split_once("# clockslip: allow ") else {
+                continue;
+            };
+            for code in names.split([',', ' ']).filter(|code| !code.is_empty()) {
+                match Code::from_str(code, false) {
+                    Ok(code) => permits.entry(line).or_default().push(code),
+                    Err(_) => problems.push(format!(
+                        "{name}:{line}: {code:?} is not a finding that can be allowed"
+                    )),
+                }
+            }
+        }
+        Self {
+            name,
+            lines,
+            permits,
+        }
+    }
+
+    pub fn place(&self, line: usize) -> Place {
+        Place {
+            file: Some(Rc::clone(self.name)),
+            line,
+        }
+    }
+
+    /// The codes that comments on a line and right above it permit.
+    pub fn allowed(&self, line: usize) -> Vec<Code> {
+        if self.permits.is_empty() {
+            return Vec::new();
+        }
+        let is_comment = |above: &usize| {
+            let text = above.checked_sub(1).and_then(|line| self.lines.get(line));
+            text.is_some_and(|text| text.trim_start().starts_with('#'))
+        };
+        let above = (0..line).rev().take_while(is_comment);
+        let lines = std::iter::once(line).chain(above);
+        let codes = lines.filter_map(|line| self.permits.get(&line));
+        codes.flatten().copied().collect()
+    }
+}
+
+/// A schedule in a file, before it is understood.
+pub struct Entry<'a> {
+    pub system: System,
+    pub expression: &'a str,
+    pub zone: &'a Rc<Zone>,
+    pub line: usize,
+    pub name: Option<String>,
+}
+
+/// More schedules than this are a mistake or an attack.
+const MOST_JOBS: usize = 100_000;
+
+impl Found {
+    /// Adds a job, or the finding that its schedule is refused.
+    pub fn add(&mut self, text: &Text, entry: Entry, zones: &Zones) -> Option<&mut Job> {
+        if self.jobs.len() >= MOST_JOBS {
+            let problem = format!("{}: there are more than {MOST_JOBS} schedules", text.name);
+            if self.problems.last() != Some(&problem) {
+                self.problems.push(problem);
+            }
+            return None;
+        }
+        let read = job::read(entry.system, entry.expression, entry.zone, zones);
+        let (timing, zone) = match read {
+            Ok(read) => read,
+            Err(refused) => {
+                self.refuse(text, entry.line, entry.system, entry.expression, &refused);
+                return None;
+            }
+        };
+        let allowed = text.allowed(entry.line);
+        self.jobs.push(Job {
+            place: text.place(entry.line),
+            name: entry.name,
+            system: entry.system,
+            expression: entry.expression.to_owned(),
+            zone,
+            timing,
+            delay: 0,
+            idle: None,
+            allowed,
+        });
+        self.jobs.last_mut()
+    }
+
+    /// Adds the finding that a system refuses a schedule.
+    pub fn refuse(&mut self, text: &Text, line: usize, system: System, entry: &str, why: &Refused) {
+        let message = format!("{} refuses it: {why}", system.name());
+        let finding = Finding::new(text.place(line), system, Code::Invalid, message);
+        self.report(
+            text,
+            Finding {
+                expression: Some(entry.to_owned()),
+                ..finding
+            },
+        );
+    }
+
+    pub fn note(&mut self, text: &Text, line: usize, system: System, code: Code, message: String) {
+        self.report(text, Finding::new(text.place(line), system, code, message));
+    }
+
+    fn report(&mut self, text: &Text, finding: Finding) {
+        if !text.allowed(finding.place.line).contains(&finding.code) {
+            self.findings.push(finding);
+        }
+    }
+}

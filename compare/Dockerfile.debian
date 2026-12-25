@@ -1,0 +1,13 @@
+FROM debian:stable-slim
+RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources \
+  && apt-get -qq update \
+  && apt-get -qq install -y --no-install-recommends build-essential dpkg-dev python3 tzdata > /dev/null
+WORKDIR /source
+RUN apt-get -qq source cron && mv cron-* cron
+COPY cron.c cron.py /
+RUN cd cron && gcc -w -O2 -fsigned-char -DPOSIX -DDEBUGGING=0 -I. -Dmain=cron_main -c \
+    cron.c database.c user.c entry.c env.c misc.c \
+  && gcc -w -O2 -fsigned-char -DPOSIX -DDEBUGGING=0 -I. -o /cron /cron.c *.o \
+    -Wl,--wrap=load_database,--wrap=check_orphans,--wrap=time,--wrap=gettimeofday,--wrap=sleep,--wrap=log_it
+RUN groupadd crontab && mkdir -p /var/spool/cron/crontabs
+CMD ["python3", "/cron.py"]

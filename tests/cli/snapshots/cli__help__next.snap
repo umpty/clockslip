@@ -1,0 +1,52 @@
+---
+source: tests/cli/help.rs
+expression: "run.stdout.replace(\".exe\", \"\")"
+---
+List when schedules run next
+
+Usage: clockslip next [OPTIONS] [PATH]...
+
+Arguments:
+  [PATH]...  Files and directories to read, by default the current directory. -
+             is standard input
+
+Options:
+  -e, --expression <SCHEDULE>  Read this schedule instead of files
+      --system <SYSTEM>        The system of the schedules in --expression, and
+                               of files that are named, instead of what their
+                               name and content say [possible values: cron,
+                               systemd, kubernetes, github]
+      --cron <CRON>            The cron that reads crontabs: debian for Debian
+                               and Ubuntu, cronie for Fedora, Red Hat, SUSE and
+                               Arch [default: debian] [possible values: debian,
+                               cronie]
+      --timezone <ZONE>        The time zone of schedules that do not name one,
+                               by default that of this machine for crontabs and
+                               timers, and UTC for Kubernetes. Workflows of
+                               GitHub are in UTC when they name none
+      --from <TIME>            Look ahead from this time instead of now, such as
+                               2027-03-14 or 2027-03-14T01:00:00-05:00
+      --json                   Write one JSON object per line
+  -n, --count <NUMBER>         Runs to show for each schedule, by default 1, or
+                               5 when only one of them has any
+  -h, --help                   Print help
+
+Runs are listed in the order of time. Each comes with its offset from UTC, its
+time zone and the place of the schedule. Schedules without a time come last.
+
+With --json every line is one schedule:
+  file, line    where it is, null for --expression
+  name          of the CronJob, workflow or unit, null when there is none
+  system        debian, cronie, systemd, kubernetes or github
+  expression    the schedule as it is written
+  timezone      the time zone that it runs in
+  runs          the next runs: at, the time with its offset, planned, the local
+                time in the schedule, and kind: on-time, late when the planned
+                time does not exist on that day, or again when it comes twice
+  when          why there are no runs, such as at boot, suspended or never
+  random_delay  seconds by which the system may delay a run
+
+Examples:
+  clockslip next /etc/crontab /etc/cron.d
+  clockslip next -e '*:0/30' --system systemd --from 2027-10-31 --count 8
+  crontab -l | clockslip next -

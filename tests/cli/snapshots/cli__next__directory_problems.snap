@@ -1,0 +1,5 @@
+---
+source: tests/cli/next.rs
+expression: run.stderr
+---
+clockslip: deploy/chart/job.yaml: left out, because it is a template. Check what it renders to

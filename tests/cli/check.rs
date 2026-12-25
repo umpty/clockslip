@@ -1,0 +1,579 @@
+use crate::common::Folder;
+
+const FROM: &str = "2027-01-01T12:00:00Z";
+
+/// The codes for one schedule, and the lines that explain them.
+fn findings(arguments: &[&str]) -> (Vec<String>, String) {
+    let common = ["check", "--quiet", "--from", FROM];
+    let json = Folder::new(&[]).run(&[&common[..], &["--json"], arguments].concat());
+    let text = Folder::new(&[]).run(&[&common[..], arguments].concat());
+    let codes: Vec<String> = json
+        .json()
+        .iter()
+        .map(|finding| finding["code"].as_str().expect("a code").to_owned())
+        .collect();
+    assert_eq!(
+        (text.code, json.stderr.as_str()),
+        (json.code, ""),
+        "{arguments:?}"
+    );
+    assert_eq!(
+        text.code,
+        Some(i32::from(!codes.is_empty())),
+        "{arguments:?}"
+    );
+    assert_eq!(text.stdout.lines().count(), codes.len());
+    (codes, text.stdout)
+}
+
+/// Checks the findings of schedules in New York: the system, the schedule, the
+/// codes and a part of what is said.
+#[track_caller]
+fn expect(cases: &[(&str, &str, &[&str], &str)]) {
+    for (system, schedule, codes, said) in cases {
+        let (system, cron) = match *system {
+            "debian" | "cronie" => ("cron", *system),
+            other => (other, "debian"),
+        };
+        let (found, text) = findings(&[
+            "-e",
+            schedule,
+            "--system",
+            system,
+            "--cron",
+            cron,
+            "--timezone",
+            "America/New_York",
+        ]);
+        assert_eq!(found, *codes, "{system} {schedule}: {text}");
+        assert!(text.contains(said), "{system} {schedule}: {text}");
+    }
+}
+
+#[test]
+fn accepts_schedules_without_a_surprise() {
+    expect(&[
+        ("debian", "30 4 * * 1-5", &[], ""),
+        ("debian", "30 2 * * *", &[], ""),
+        ("debian", "*/15 * * * *", &[], ""),
+        ("debian", "0 0 1 * *", &[], ""),
+        ("debian", "0 0 31 1,12 *", &[], ""),
+        ("debian", "*/7 3 * * *", &[], ""),
+        ("debian", "@daily", &[], ""),
+        ("debian", "@reboot", &[], ""),
+        ("cronie", "0~59 4 * * *", &[], ""),
+        ("systemd", "Mon *-*-* 04:30", &[], ""),
+        ("systemd", "*-*~1 04:30", &[], ""),
+        ("systemd", "04:30 UTC", &[], ""),
+        ("kubernetes", "*/10 * * * *", &[], ""),
+        ("kubernetes", "@every 1h", &[], ""),
+        ("github", "17 5 * * *", &[], ""),
+        ("github", "17 2 * * *", &[], ""),
+    ]);
+}
+
+#[test]
+fn reports_schedules_that_never_run() {
+    expect(&[
+        ("debian", "0 0 30 2 *", &["never"], "no such date comes"),
+        ("debian", "0 0 31 4,6 *", &["never"], "no such date comes"),
+        (
+            "debian",
+            "0 0 * * fri-sun",
+            &["never"],
+            "the day of week matches nothing",
+        ),
+        ("systemd", "*-02-30", &["never"], "no such date comes"),
+        (
+            "systemd",
+            "2026-12-24 18:00",
+            &["never"],
+            "no such date comes",
+        ),
+        ("kubernetes", "0 0 30 2 ?", &["never"], "no such date comes"),
+        ("github", "1 0 31 2 *", &["never"], "no such date comes"),
+    ]);
+}
+
+#[test]
+fn reports_what_a_change_of_the_clock_does() {
+    let gone = "02:30 on 2027-03-14 does not exist in America/New_York";
+    let twice = "01:30 on 2027-11-07 comes twice in America/New_York";
+    expect(&[
+        (
+            "debian",
+            "*/30 2 * * *",
+            &["dst-skipped"],
+            "02:00 and later on 2027-03-14",
+        ),
+        (
+            "debian",
+            "*/30 1 * * *",
+            &["dst-repeated"],
+            "Debian's cron runs it both times",
+        ),
+        (
+            "debian",
+            "0 0-23 * * *",
+            &["dst-skipped"],
+            "runs nothing the second time",
+        ),
+        ("kubernetes", "30 2 * * *", &["dst-skipped"], gone),
+        ("kubernetes", "30 1 * * *", &["dst-repeated"], twice),
+        (
+            "kubernetes",
+            "30 1,2 * * *",
+            &["dst-skipped", "dst-repeated"],
+            twice,
+        ),
+        ("systemd", "02:30", &["dst-skipped"], gone),
+        ("systemd", "01:30", &[], ""),
+        (
+            "systemd",
+            "*:0/30",
+            &["dst-skipped"],
+            "01:00 and later on 2027-11-07 comes twice",
+        ),
+        (
+            "github",
+            "30 1 * * *",
+            &["dst-repeated"],
+            "does not document",
+        ),
+    ]);
+}
+
+#[test]
+fn reports_times_that_a_search_in_whole_hours_misses() {
+    for (system, schedule, zone, said) in [
+        (
+            "kubernetes",
+            "0 3 * * *",
+            "Australia/Lord_Howe",
+            "03:00 on 2027-10-03",
+        ),
+        ("systemd", "03:50", "Pacific/Chatham", "03:50 on 2027-09-26"),
+    ] {
+        let (codes, text) = findings(&["-e", schedule, "--system", system, "--timezone", zone]);
+        assert_eq!(codes, ["dst-skipped"], "{text}");
+        assert!(
+            text.contains(said) && text.contains("although it exists"),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn reports_days_that_combine_in_an_unexpected_way() {
+    expect(&[
+        (
+            "debian",
+            "0 9 1-7 * 1",
+            &["day-or"],
+            "one of the two day fields, not both",
+        ),
+        ("debian", "0 9 1-31 * 1", &["day-or"], "runs it every day"),
+        (
+            "debian",
+            "0 9 */2 * 1",
+            &["day-and", "uneven-step"],
+            "day of month starts with *",
+        ),
+        (
+            "debian",
+            "0 9 1 * */2",
+            &["day-and", "uneven-step"],
+            "day of week starts with *",
+        ),
+        (
+            "kubernetes",
+            "0 9 */2 * 1",
+            &["day-or", "uneven-step"],
+            "Kubernetes runs it on every",
+        ),
+        (
+            "github",
+            "7 9 1 * 1",
+            &["day-or"],
+            "GitHub runs it on every",
+        ),
+        (
+            "debian",
+            "0 0 31 * *",
+            &["short-month"],
+            "no day 31 in February, April, June",
+        ),
+        ("debian", "0 0 29 2 *", &["short-month"], "leap years only"),
+        (
+            "systemd",
+            "*-*-30",
+            &["short-month"],
+            "no day 30 in February",
+        ),
+    ]);
+}
+
+#[test]
+fn reports_steps_that_do_not_divide_evenly() {
+    expect(&[
+        (
+            "debian",
+            "*/7 * * * *",
+            &["uneven-step"],
+            "from minute 56 to 0 it is 4",
+        ),
+        (
+            "debian",
+            "*/90 * * * *",
+            &["uneven-step"],
+            "the minute is always 0",
+        ),
+        (
+            "debian",
+            "0 */5 * * *",
+            &["uneven-step"],
+            "from hour 20 to 0 it is 4",
+        ),
+        (
+            "debian",
+            "0 0 */10 * *",
+            &["uneven-step"],
+            "day 1 comes after day 31",
+        ),
+        (
+            "kubernetes",
+            "3/7 * * * *",
+            &["uneven-step"],
+            "from minute 59 to 3 it is 4",
+        ),
+        (
+            "systemd",
+            "*:0/7 UTC",
+            &["uneven-step"],
+            "263 systemd also skips 00:00 every day",
+        ),
+        (
+            "systemd",
+            "1/7:30 UTC",
+            &["uneven-step"],
+            "the first run of every month",
+        ),
+        (
+            "systemd",
+            "*:20/39 UTC",
+            &["uneven-step"],
+            "from minute 59 to 20 it is 21\n",
+        ),
+    ]);
+}
+
+#[test]
+fn reports_the_limits_of_github() {
+    expect(&[
+        (
+            "github",
+            "*/2 * * * *",
+            &["github-interval"],
+            "at most every 5 minutes",
+        ),
+        (
+            "github",
+            "0 5 * * *",
+            &["github-delay"],
+            "busiest at the start of an hour",
+        ),
+        ("github", "@daily", &["invalid"], "short forms"),
+        ("github", "0 0 * * 7", &["invalid"], "Sunday is 0"),
+    ]);
+}
+
+#[test]
+fn reports_schedules_that_are_refused() {
+    expect(&[
+        (
+            "debian",
+            "5/10 * * * *",
+            &["invalid"],
+            "a step needs a range, such as 5-59/10",
+        ),
+        (
+            "debian",
+            "0 0 0 * * *",
+            &["invalid"],
+            "Cron knows no seconds",
+        ),
+        (
+            "debian",
+            "0 0 * *",
+            &["invalid"],
+            "4 instead of five fields",
+        ),
+        (
+            "debian",
+            "*x 4 * * *",
+            &["ignored"],
+            "reads over \"x\" in the minute",
+        ),
+        ("debian", "@Daily", &["invalid"], "not one of @reboot"),
+        ("cronie", "*x 1 * * *", &["invalid"], "cannot go on with x"),
+        ("cronie", "0 0 * * fri-sun", &["invalid"], "Write 5-7"),
+        ("cronie", "9-1 0 * * *", &["invalid"], "backwards"),
+        ("cronie", "9~1 0 * * *", &["invalid"], "backwards"),
+        ("systemd", "0 0 * * *", &["invalid"], "the notation of cron"),
+        ("systemd", "*:*/5", &["invalid"], "0/15 instead of */15"),
+        (
+            "systemd",
+            "25:00",
+            &["invalid"],
+            "a hour has to be from 0 to 23",
+        ),
+        ("systemd", "soon", &["invalid"], "not a calendar expression"),
+        (
+            "kubernetes",
+            "CRON_TZ=UTC 0 0 * * *",
+            &["invalid"],
+            "Set timeZone instead",
+        ),
+        ("kubernetes", "0 0 * * 7", &["invalid"], "Sunday is 0"),
+        ("kubernetes", "@every soon", &["invalid"], "not a duration"),
+        ("kubernetes", "@reboot", &["invalid"], "not one of @yearly"),
+        (
+            "kubernetes",
+            "1-2-3 * * * *",
+            &["invalid"],
+            "too many hyphens",
+        ),
+        (
+            "kubernetes",
+            "1/2/3 * * * *",
+            &["invalid"],
+            "too many slashes",
+        ),
+        ("kubernetes", "*/0 * * * *", &["invalid"], "a number from 1"),
+        ("kubernetes", "30-10 * * * *", &["invalid"], "backwards"),
+    ]);
+}
+
+#[test]
+fn reports_a_timer_that_ends_with_the_season() {
+    let berlin = |schedule| {
+        let zone = ["--system", "systemd", "--timezone", "Europe/Berlin"];
+        findings(&[&["-e", schedule][..], &zone].concat())
+    };
+    let (codes, text) = berlin("05:00 CET");
+    assert_eq!(codes, ["zone-unknown"]);
+    assert!(text.contains("Write Europe/Berlin instead"), "{text}");
+    assert_eq!(berlin("05:00 CEST").0, ["zone-unknown"]);
+}
+
+#[test]
+fn reports_mistakes_in_a_crontab() {
+    let crontab = "\
+CRON_TZ=America/New_York
+TZ=UTC
+30 1 * * * job
+0 5 * * *
+0 5 * * * * job
+CRON_TZ=america/new_york
+CRON_TZ=\"CET-1CEST,M3.5.0,M10.5.0/3\"
+RANDOM_DELAY=45
+-30 2 * * * job
+CRON_TZ=
+30 2 * * * last";
+    let folder = Folder::new(&[("crontab", crontab)]);
+    let ask = |cron| {
+        folder.run(&[
+            "check",
+            "crontab",
+            "--from",
+            FROM,
+            "--timezone",
+            "Europe/London",
+            "--cron",
+            cron,
+        ])
+    };
+    let run = ask("cronie");
+    assert_eq!(run.code, Some(1));
+    insta::assert_snapshot!("cronie", run.stdout + &run.stderr);
+    let run = ask("debian");
+    insta::assert_snapshot!("debian", run.stdout + &run.stderr);
+}
+
+#[test]
+fn cronie_holds_jobs_back_while_its_own_clock_repeats_an_hour() {
+    let folder = Folder::new(&[("crontab", "CRON_TZ=UTC\n30 6 * * * job\n")]);
+    let arguments = [
+        "--cron",
+        "cronie",
+        "--timezone",
+        "America/New_York",
+        "crontab",
+    ];
+    let run = folder.run(&[&["check", "-q", "--from", FROM][..], &arguments].concat());
+    assert_eq!(run.code, Some(1));
+    assert!(
+        run.stdout
+            .contains("cronie skips the run of 06:30 on 2027-11-07"),
+        "{}",
+        run.stdout
+    );
+    let next = ["next", "-n", "2", "--from", "2027-11-06T12:00"];
+    let run = folder.run(&[&next[..], &arguments].concat());
+    assert!(!run.stdout.contains("2027-11-07"), "{}", run.stdout);
+}
+
+#[test]
+fn reports_files_that_cron_does_not_read() {
+    let job = "17 5 * * * root job\n";
+    let folder = Folder::new(&[
+        ("cron.d/backup.sh", job),
+        ("cron.d/.placeholder", "# empty\n"),
+        ("cron.d/old.rpmsave", job),
+        ("cron.d/fine", job),
+        ("cron.d/no-user", "17 5 * * * job\n"),
+    ]);
+    let run = folder.run(&["check", "--from", FROM]);
+    insta::assert_snapshot!("cron_d_debian", run.stdout + &run.stderr);
+    let run = folder.run(&[
+        "check",
+        "--from",
+        FROM,
+        "--cron",
+        "cronie",
+        "cron.d/old.rpmsave",
+    ]);
+    assert!(run.stdout.contains(".rpmsave"), "{}", run.stdout);
+    let run = folder.run(&["next", "--from", FROM]);
+    assert!(
+        run.stdout
+            .contains("cron does not read a file with this name"),
+        "{}",
+        run.stdout
+    );
+}
+
+#[test]
+fn reports_mistakes_in_manifests_and_workflows() {
+    let folder = Folder::new(&[
+        (
+            "jobs.yaml",
+            "\
+apiVersion: batch/v1
+kind: CronJob
+spec: {schedule: 17 5 * * *, startingDeadlineSeconds: 5}
+---
+apiVersion: batch/v1
+kind: CronJob
+spec:
+  schedule: 17 5 * * *
+  timeZone: Europe/Amsterdm
+---
+apiVersion: batch/v1
+kind: CronJob
+spec: {schedule: 17 5 * * *, timeZone: Local}
+---
+apiVersion: batch/v1
+kind: CronJob
+spec: {}
+---
+apiVersion: v1
+kind: ConfigMap
+",
+        ),
+        (
+            ".github/workflows/a.yml",
+            "\
+on:
+  schedule:
+    - cron: 17 5 * * *
+      timezone: europe/berlin
+    - corn: 17 5 * * *
+    - timezone: UTC
+",
+        ),
+        (".github/workflows/b.yml", "on:\n  schedule: 17 5 * * *\n"),
+        (".github/workflows/c.yml", "on: [push]\n"),
+    ]);
+    let run = folder.run(&["check", "--from", FROM]);
+    assert_eq!(run.code, Some(1));
+    insta::assert_snapshot!("manifests_and_workflows", run.stdout + &run.stderr);
+}
+
+#[test]
+fn reports_many_jobs_at_the_same_minute() {
+    let jobs =
+        "0 5 * * * a\n".repeat(3) + "0 */5 * * * b\n30 5 * * * c\n0 5 1 * * d\n" + "@reboot e\n";
+    let folder = Folder::new(&[("a.cron", &jobs)]);
+    let ask = |number| {
+        let run = folder.run(&["check", "-q", "--from", FROM, "--same-minute", number]);
+        run.stdout
+            .lines()
+            .filter(|line| line.contains("same-minute"))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        ask("4"),
+        [
+            "a.cron:1: same-minute: 0 5 * * *: 4 jobs start at the same minute: this one, a.cron:2, a.cron:3 and a.cron:4"
+        ]
+    );
+    assert_eq!(ask("5"), [""; 0]);
+}
+
+#[test]
+fn a_comment_or_an_option_permits_a_finding() {
+    let folder = Folder::new(&[
+        (
+            "a.cron",
+            "# first of the month and Mondays\n# clockslip: allow day-or, uneven-step\n*/7 9 1 * 1 x\n0 9 1 * 1 y\n",
+        ),
+        (
+            ".github/workflows/a.yml",
+            "on:\n  schedule:\n    - cron: 0 5 * * * # clockslip: allow github-delay\n",
+        ),
+    ]);
+    let run = folder.run(&["check", "--from", FROM]);
+    assert_eq!(run.stdout.lines().count(), 1, "{}", run.stdout);
+    assert!(run.stdout.starts_with("a.cron:4: day-or"), "{}", run.stdout);
+    assert_eq!(run.stderr, "clockslip: 3 schedules, 1 finding\n");
+    let run = folder.run(&["check", "-q", "--from", FROM, "--allow", "day-or"]);
+    assert_eq!(
+        (run.code, run.stdout.as_str(), run.stderr.as_str()),
+        (Some(0), "", "")
+    );
+    folder.write("a.cron", b"# clockslip: allow dayor\n0 9 1 * * x\n");
+    let run = folder.run(&["check", "--from", FROM]);
+    assert_eq!(run.code, Some(3));
+    assert!(
+        run.stderr.contains("\"dayor\" is not a finding"),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
+fn what_cannot_be_read_is_not_a_clean_result() {
+    let folder = Folder::new(&[
+        (".github/workflows/a.yml", "on: [\n"),
+        ("b.yaml", "kind: CronJob\n  x: }\n"),
+    ]);
+    folder.write("c.timer", &vec![b'#'; 9 * 1024 * 1024]);
+    let deep = "[".repeat(200) + "CronJob";
+    folder.write("d.yaml", deep.as_bytes());
+    let run = folder.run(&["check"]);
+    assert_eq!((run.code, run.stdout.as_str()), (Some(3), ""));
+    for expected in [
+        "a.yml: line",
+        "b.yaml: line",
+        "c.timer: it is larger",
+        "d.yaml: line 1: it is nested",
+    ] {
+        assert!(run.stderr.contains(expected), "{expected}: {}", run.stderr);
+    }
+    assert_eq!(folder.run(&["check", "missing"]).code, Some(3));
+    let run = folder.run_with_input(&["check", "-"], "kind: CronJob\nspec: {{ x }}: }\n");
+    assert_eq!(run.code, Some(3));
+    assert!(run.stderr.contains("It is a template"), "{}", run.stderr);
+}

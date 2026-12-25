@@ -1,0 +1,34 @@
+---
+source: tests/cli/help.rs
+expression: "run.stdout.replace(\".exe\", \"\")"
+---
+Shows when cron jobs, systemd timers, Kubernetes CronJobs and GitHub workflows
+really run next, and warns about the runs that surprise
+
+Usage: clockslip <COMMAND>
+
+Commands:
+  next         List when schedules run next
+  check        Report schedules that surprise, and exit with 1 when there are
+               any
+  completions  Print the completion script for a shell
+  man          Print the manual page of the program or of one command
+  help         Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+
+Reads crontabs, files in cron.d, systemd timers, CronJobs of Kubernetes and
+workflows of GitHub Actions. A directory is searched for all of them.
+
+Examples:
+  clockslip next /etc/cron.d /etc/systemd/system
+  clockslip next -e '30 2 * * *' --timezone Europe/Berlin
+  clockslip check
+
+Exit codes:
+  0  done, and for check: nothing found
+  1  check found something, or next could not read something
+  2  wrong usage
+  3  check could not read something

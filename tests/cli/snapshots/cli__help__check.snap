@@ -1,0 +1,69 @@
+---
+source: tests/cli/help.rs
+expression: "run.stdout.replace(\".exe\", \"\")"
+---
+Report schedules that surprise, and exit with 1 when there are any
+
+Usage: clockslip check [OPTIONS] [PATH]...
+
+Arguments:
+  [PATH]...  Files and directories to read, by default the current directory. -
+             is standard input
+
+Options:
+  -e, --expression <SCHEDULE>  Read this schedule instead of files
+      --system <SYSTEM>        The system of the schedules in --expression, and
+                               of files that are named, instead of what their
+                               name and content say [possible values: cron,
+                               systemd, kubernetes, github]
+      --cron <CRON>            The cron that reads crontabs: debian for Debian
+                               and Ubuntu, cronie for Fedora, Red Hat, SUSE and
+                               Arch [default: debian] [possible values: debian,
+                               cronie]
+      --timezone <ZONE>        The time zone of schedules that do not name one,
+                               by default that of this machine for crontabs and
+                               timers, and UTC for Kubernetes. Workflows of
+                               GitHub are in UTC when they name none
+      --from <TIME>            Look ahead from this time instead of now, such as
+                               2027-03-14 or 2027-03-14T01:00:00-05:00
+      --json                   Write one JSON object per line
+      --allow <KIND>           Leave out findings of this kind
+      --same-minute <NUMBER>   Report when this many jobs start at the same
+                               minute [default: 5]
+  -q, --quiet                  Write only findings and errors
+  -h, --help                   Print help
+
+Kinds of findings:
+  invalid          The system refuses the schedule
+  ignored          The system does not read the file, the line or a part of it
+  never            No time comes that matches the schedule
+  dst-skipped      A change of the clock makes the system skip a run
+  dst-repeated     A change of the clock makes the system run it twice
+  day-or           Both day fields are set, and one of them is enough
+  day-and          Both day fields are set, and both have to match
+  short-month      Not every month has the day
+  uneven-step      The step does not divide the hour, the day or the month
+  zone-ignored     A time zone is set where the system does not look at it
+  zone-unknown     The time zone does not exist, or stops the timer
+  github-interval  GitHub runs a workflow at most every 5 minutes
+  github-delay     GitHub delays or drops runs at the start of an hour
+  short-deadline   Kubernetes may miss runs with this startingDeadlineSeconds
+  same-minute      Many jobs start at the same minute
+
+A comment on the line or right above it permits a kind for one schedule:
+  # clockslip: allow day-or
+
+Changes of the clock are looked at 5 years ahead, and jobs at the same minute
+8 days.
+
+With --json every line is one finding:
+  file, line  where it is, null for --expression
+  code        the kind
+  system      debian, cronie, systemd, kubernetes or github
+  expression  the schedule, null when the finding is not about one
+  message     what is wrong, for people
+  at          the first run that it is about, null when there is none
+
+Examples:
+  clockslip check --timezone Europe/Berlin deploy .github/workflows
+  clockslip check --allow github-delay --json

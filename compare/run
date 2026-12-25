@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Compares the runs of random schedules with those of the real programs, which
+# run in containers. Four of them run at a time.
+#
+# usage: compare/run <debian|cronie|systemd|kubernetes> [number] [seed]
+#        compare/run --record
+#
+# With --record the answers in tests/answers are written again.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+answers() {
+  local system=$1 number=$2 seed=$3 directory=$4 part
+  docker build --quiet --tag "clockslip-$system" --file "compare/Dockerfile.$system" compare > /dev/null
+  cargo build --quiet --release --example cases
+  for part in 0 1 2 3; do
+    target/release/examples/cases "$system" $((number / 4)) $((seed * 4 + part)) \
+      | docker run --rm --interactive --cpus 1 "clockslip-$system" > "$directory/$system.$part" &
+  done
+  wait
+  cat "$directory/$system".[0-3] > "$directory/$system.txt"
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+if [ "${1:-}" = --record ]; then
+  for system in debian cronie systemd kubernetes; do
+    answers "$system" 2000 1 "$work"
+    awk -F '\t' 'length($7) < 160 && kept++ < 600' "$work/$system.txt" > "tests/answers/$system.txt"
+  done
+  exit
+fi
+system=${1:?"usage: compare/run <debian|cronie|systemd|kubernetes> [number] [seed]"}
+answers "$system" "${2:-4000}" "${3:-2}" "$work"
+ANSWERS=$work cargo test --release --test cli "agrees_with_$system" -- --nocapture
