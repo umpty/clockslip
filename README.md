@@ -133,7 +133,7 @@ Cron looks up the user of each line in `/etc/crontab` and `/etc/cron.d`, and clo
 
 ### Speed
 
-Checking 10,000 different schedules that run often takes 0.7 seconds of processor time and 20 MB, on an Apple M4 Max. A single schedule takes a few milliseconds.
+Checking 10,000 different schedules that run often takes 0.8 seconds of processor time and 20 MB, on an Apple M4 Max. A single schedule takes a few milliseconds.
 
 ## Development
 
