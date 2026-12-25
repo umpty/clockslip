@@ -153,6 +153,9 @@ fn links_that_are_not_followed_are_named() {
         folder.run(&["check", "-q", "--strict", "root"]).code,
         Some(3)
     );
+    // The targets are read where they are.
+    let run = folder.run(&["check", "-q", "root", "shared"]);
+    assert!(!run.stderr.contains("elsewhere"), "{}", run.stderr);
 }
 
 #[cfg(unix)]

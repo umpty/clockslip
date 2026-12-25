@@ -381,13 +381,7 @@ fn read_paths(selection: &Selection, defaults: &Defaults, found: &mut Found) {
     } else {
         &selection.paths[..]
     };
-    for path in paths {
-        if path.as_os_str() == "-" {
-            source::read_input(format, defaults, found);
-        } else {
-            source::read_path(path, format, defaults, found);
-        }
-    }
+    source::read_paths(paths, format, defaults, found);
 }
 
 fn read_expression(

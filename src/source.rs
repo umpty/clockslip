@@ -28,7 +28,7 @@ pub enum Format {
 const PART: Format = Format::Crontab(crontab::Kind::System);
 
 /// Reads standard input.
-pub fn read_input(format: Option<Format>, defaults: &Defaults, found: &mut Found) {
+fn read_input(format: Option<Format>, defaults: &Defaults, found: &mut Found) {
     found.named = true;
     let name = Rc::from("-");
     match read_text(io::stdin().lock()) {
@@ -37,11 +37,34 @@ pub fn read_input(format: Option<Format>, defaults: &Defaults, found: &mut Found
     }
 }
 
-/// Reads a file, or everything with schedules in a directory.
-pub fn read_path(path: &Path, format: Option<Format>, defaults: &Defaults, found: &mut Found) {
+/// Reads files, and everything with schedules in directories.
+pub fn read_paths(
+    paths: &[PathBuf],
+    format: Option<Format>,
+    defaults: &Defaults,
+    found: &mut Found,
+) {
+    let roots = paths.iter().filter_map(|path| fs::canonicalize(path).ok());
+    let roots: Vec<PathBuf> = roots.collect();
+    for path in paths {
+        if path.as_os_str() == "-" {
+            read_input(format, defaults, found);
+        } else {
+            read_path(path, &roots, format, defaults, found);
+        }
+    }
+}
+
+fn read_path(
+    path: &Path,
+    roots: &[PathBuf],
+    format: Option<Format>,
+    defaults: &Defaults,
+    found: &mut Found,
+) {
     found.named = !path.is_dir();
     if !found.named {
-        for file in files_below(path, defaults, found) {
+        for file in files_below(path, roots, defaults, found) {
             read_found(&file, defaults, found);
         }
         return;
@@ -280,7 +303,12 @@ fn by_content(content: &str) -> Option<Format> {
 /// The files that may hold schedules, in the order of their names. Links are
 /// followed where cron does it, and named when they lead to anything else that
 /// is not looked at.
-fn files_below(root: &Path, defaults: &Defaults, found: &mut Found) -> Vec<PathBuf> {
+fn files_below(
+    root: &Path,
+    roots: &[PathBuf],
+    defaults: &Defaults,
+    found: &mut Found,
+) -> Vec<PathBuf> {
     let mut files = Vec::new();
     let mut links = Vec::new();
     let mut directories = vec![root.to_owned()];
@@ -317,7 +345,7 @@ fn files_below(root: &Path, defaults: &Defaults, found: &mut Found) -> Vec<PathB
             }
         }
     }
-    leave_out_links(root, links, found);
+    leave_out_links(roots, links, found);
     files.sort();
     files
 }
@@ -337,8 +365,8 @@ const NAMED: usize = 5;
 
 /// Names the links that lead to schedules, or to a directory that could hold
 /// some, unless these are read at their own place.
-fn leave_out_links(root: &Path, mut links: Vec<PathBuf>, found: &mut Found) {
-    let root = fs::canonicalize(root).unwrap_or_else(|_| root.to_owned());
+fn leave_out_links(roots: &[PathBuf], mut links: Vec<PathBuf>, found: &mut Found) {
+    let is_read = |target: &Path| roots.iter().any(|root| target.starts_with(root));
     links.retain(|link| {
         let by_name = by_name(link);
         let Ok(target) = fs::canonicalize(link) else {
@@ -346,14 +374,14 @@ fn leave_out_links(root: &Path, mut links: Vec<PathBuf>, found: &mut Found) {
         };
         if target.is_dir() {
             let is_special = link.file_name().is_some_and(|name| name == "cron.d");
-            return is_special || !target.starts_with(&root);
+            return is_special || !is_read(&target);
         }
         let holds = by_name.is_some()
             || may_hold_schedules(link)
                 && open(&target)
                     .and_then(read_text)
                     .is_ok_and(|content| manifest::is_likely(&content));
-        holds && !target.starts_with(&root)
+        holds && !is_read(&target)
     });
     links.sort();
     let Some(first) = links.first() else {
