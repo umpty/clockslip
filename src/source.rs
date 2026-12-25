@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use crate::finding::Code;
-use crate::found::{Defaults, Found, Text};
+use crate::found::{Defaults, Found, TEMPLATE, Text, is_template};
 use crate::job::System;
 use crate::yaml::Broken;
 use crate::{crontab, manifest, timer, workflow};
@@ -29,6 +29,7 @@ const PART: Format = Format::Crontab(crontab::Kind::System);
 
 /// Reads standard input.
 pub fn read_input(format: Option<Format>, defaults: &Defaults, found: &mut Found) {
+    found.named = true;
     let name = Rc::from("-");
     match read_text(io::stdin().lock()) {
         Ok(content) => read_named(&name, &content, format, defaults, found),
@@ -38,14 +39,15 @@ pub fn read_input(format: Option<Format>, defaults: &Defaults, found: &mut Found
 
 /// Reads a file, or everything with schedules in a directory.
 pub fn read_path(path: &Path, format: Option<Format>, defaults: &Defaults, found: &mut Found) {
-    if path.is_dir() {
-        for file in files_below(path, &mut found.problems) {
+    found.named = !path.is_dir();
+    if !found.named {
+        for file in files_below(path, defaults, found) {
             read_found(&file, defaults, found);
         }
         return;
     }
     let name = shown(path);
-    match File::open(path).and_then(read_text) {
+    match open(path).and_then(read_text) {
         Ok(content) => match format.or_else(|| by_name(path)) {
             Some(PART) if !is_read(path, defaults) => read_unread(&name, &content, defaults, found),
             format => read_named(&name, &content, format, defaults, found),
@@ -69,10 +71,10 @@ fn read_named(
         return;
     };
     if let Err(broken) = parse(name, content, format, defaults, found) {
-        let hint = if content.contains("{{") {
-            ". It is a template, so check what it renders to"
+        let hint = if is_template(content) {
+            format!(". Perhaps {TEMPLATE}")
         } else {
-            ""
+            String::new()
         };
         found.problems.push(format!("{name}: {broken}{hint}"));
     }
@@ -84,9 +86,7 @@ fn read_found(path: &Path, defaults: &Defaults, found: &mut Found) {
     let content = match File::open(path).and_then(read_text) {
         Ok(content) => content,
         Err(error) if error.kind() == io::ErrorKind::FileTooLarge && by_name(path).is_none() => {
-            found
-                .skipped
-                .push(format!("{name}: left out, because {error}"));
+            found.leave_out(&name, &error.to_string());
             return;
         }
         Err(error) => {
@@ -105,11 +105,7 @@ fn read_found(path: &Path, defaults: &Defaults, found: &mut Found) {
     };
     match parse(&name, &content, format, defaults, found) {
         Ok(()) => {}
-        Err(_) if format == Format::Manifest && content.contains("{{") => {
-            found.skipped.push(format!(
-                "{name}: left out, because it is a template. Check what it renders to"
-            ));
-        }
+        Err(_) if is_template(&content) => found.leave_out(&name, TEMPLATE),
         Err(broken) => found.problems.push(format!("{name}: {broken}")),
     }
 }
@@ -139,7 +135,7 @@ fn is_read(path: &Path, defaults: &Defaults) -> bool {
 /// Reads a file in `cron.d` that cron passes over because of its name, to
 /// report the jobs that are lost.
 fn read_unread(name: &Rc<str>, content: &str, defaults: &Defaults, found: &mut Found) {
-    let mut lost = Found::default();
+    let mut lost = found.alike();
     crontab::read(name, content, crontab::Kind::System, defaults, &mut lost);
     let Some(line) = lost.jobs.first().map(|job| job.place.line) else {
         return;
@@ -156,6 +152,21 @@ fn read_unread(name: &Rc<str>, content: &str, defaults: &Defaults, found: &mut F
     for mut job in lost.jobs {
         job.idle = Some("cron does not read a file with this name".to_owned());
         found.jobs.push(job);
+    }
+}
+
+/// Opens a file that was named. Opening a pipe would wait for a writer, except
+/// where the shell puts one in place of a file.
+fn open(path: &Path) -> io::Result<File> {
+    let is_file = fs::metadata(path)?.is_file();
+    let of_system = ["/dev", "/proc"]
+        .iter()
+        .any(|start| path.starts_with(start));
+    if is_file || of_system {
+        File::open(path)
+    } else {
+        let reason = "this is a pipe, a socket or a device. - reads standard input";
+        Err(io::Error::new(io::ErrorKind::InvalidInput, reason))
     }
 }
 
@@ -219,7 +230,7 @@ fn by_content(content: &str) -> Option<Format> {
     let starts = |start: &str| content.lines().any(|line| line.starts_with(start));
     if lines.any(|line| line == "[Timer]") {
         Some(Format::Timer)
-    } else if content.contains("CronJob") {
+    } else if content.contains("CronJob") || starts("apiVersion:") {
         Some(Format::Manifest)
     } else if ["on:", "\"on\":", "'on':"].into_iter().any(starts) {
         Some(Format::Workflow)
@@ -233,16 +244,20 @@ fn by_content(content: &str) -> Option<Format> {
 }
 
 /// The files that may hold schedules, in the order of their names. Links are
-/// not followed.
-fn files_below(directory: &Path, problems: &mut Vec<String>) -> Vec<PathBuf> {
+/// followed where cron does it, and named when they lead to anything else that
+/// is not looked at.
+fn files_below(root: &Path, defaults: &Defaults, found: &mut Found) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    let mut directories = vec![directory.to_owned()];
+    let mut links = Vec::new();
+    let mut directories = vec![root.to_owned()];
     while let Some(directory) = directories.pop() {
         let entries = fs::read_dir(&directory).and_then(Iterator::collect::<io::Result<Vec<_>>>);
         let entries = match entries {
             Ok(entries) => entries,
             Err(error) => {
-                problems.push(format!("{}: {error}", shown(&directory)));
+                found
+                    .problems
+                    .push(format!("{}: {error}", shown(&directory)));
                 continue;
             }
         };
@@ -251,15 +266,76 @@ fn files_below(directory: &Path, problems: &mut Vec<String>) -> Vec<PathBuf> {
             let Ok(kind) = entry.file_type() else {
                 continue;
             };
-            if kind.is_dir() && !SKIPPED.iter().any(|name| entry.file_name() == *name) {
+            if SKIPPED.iter().any(|name| entry.file_name() == *name) {
+                continue;
+            }
+            if kind.is_dir() {
                 directories.push(path);
+            } else if kind.is_symlink() {
+                match fs::metadata(&path) {
+                    Ok(target) if target.is_file() && cron_follows(&path, defaults) => {
+                        files.push(path);
+                    }
+                    _ => links.push(path),
+                }
             } else if kind.is_file() && may_hold_schedules(&path) {
                 files.push(path);
             }
         }
     }
+    leave_out_links(root, links, found);
     files.sort();
     files
+}
+
+/// Whether cron reads the file that a link leads to. Debian's cron does not do
+/// it for the crontabs of users.
+fn cron_follows(link: &Path, defaults: &Defaults) -> bool {
+    match by_name(link) {
+        Some(PART) => folder(link) != "etc",
+        Some(Format::Crontab(_)) => defaults.cron == System::Cronie && folder(link) == "cron",
+        _ => false,
+    }
+}
+
+/// How many links are named.
+const NAMED: usize = 5;
+
+/// Names the links that lead to schedules, or to a directory that could hold
+/// some, unless these are read at their own place.
+fn leave_out_links(root: &Path, mut links: Vec<PathBuf>, found: &mut Found) {
+    let root = fs::canonicalize(root).unwrap_or_else(|_| root.to_owned());
+    links.retain(|link| {
+        let by_name = by_name(link);
+        let Ok(target) = fs::canonicalize(link) else {
+            return by_name.is_some();
+        };
+        if target.is_dir() {
+            let is_special = link.file_name().is_some_and(|name| name == "cron.d");
+            return is_special || !target.starts_with(&root);
+        }
+        let holds = by_name.is_some()
+            || may_hold_schedules(link)
+                && open(&target)
+                    .and_then(read_text)
+                    .is_ok_and(|content| content.contains("CronJob"));
+        holds && !target.starts_with(&root)
+    });
+    links.sort();
+    let Some(first) = links.first() else {
+        return;
+    };
+    let shown = |link: &PathBuf| shown(link).to_string();
+    let mut names: Vec<String> = links.iter().take(NAMED).map(shown).collect();
+    if links.len() > NAMED {
+        names.push(format!("{} more", links.len() - NAMED));
+    }
+    let reason = match links.len() {
+        1 if fs::metadata(first).is_err() => "it is a link to nothing",
+        1 => "it is a link that leads elsewhere",
+        _ => "they are links that lead elsewhere",
+    };
+    found.leave_out(&names.join(", "), reason);
 }
 
 fn may_hold_schedules(path: &Path) -> bool {

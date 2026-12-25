@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use crate::cron::Refused;
 use crate::finding::{Code, Finding};
-use crate::found::{Defaults, Entry, Found, Text};
+use crate::found::{Defaults, Entry, Found, TEMPLATE, Text};
 use crate::job::System;
 use crate::yaml::{Broken, Node};
 use crate::{yaml, zone};
@@ -30,20 +30,37 @@ pub fn read(
 }
 
 fn object(object: &Node, text: &Text, defaults: &Defaults, found: &mut Found) {
-    let field = |name| object.get(name).and_then(|node| node.text());
-    let is_batch = field("apiVersion").is_some_and(|version| version.starts_with("batch/"));
-    if !is_batch || field("kind") != Some("CronJob") {
+    if object.get("kind").and_then(|kind| kind.text()) != Some("CronJob") {
+        return;
+    }
+    let version = object.get("apiVersion");
+    let spec = object.get("spec");
+    let value = |name| spec.and_then(|spec| spec.get(name));
+    let schedule = value("schedule");
+    let nodes = [version, spec, schedule, value("timeZone")];
+    let filled_in = nodes
+        .into_iter()
+        .flatten()
+        .find(|node| is_filled_in(node, text));
+    if let Some(node) = filled_in {
+        found.leave_out(&text.place(node.line), TEMPLATE);
+        return;
+    }
+    let version = version.and_then(|version| version.text());
+    if !version.is_some_and(|version| version.starts_with("batch/")) {
         return;
     }
     let system = System::Kubernetes;
-    let spec = object.get("spec");
-    let schedule = spec.and_then(|spec| spec.get("schedule"));
     let Some((schedule, expression)) = schedule.and_then(|node| Some((node, node.text()?))) else {
+        if schedule.is_none() && !found.named {
+            let reason = "it has no schedule. A patch for a CronJob can be like that";
+            found.leave_out(&text.place(object.line), reason);
+            return;
+        }
         let missing = Refused("spec.schedule is missing".to_owned());
         found.refuse(text, object.line, system, "", &missing);
         return;
     };
-    let value = |name| spec.and_then(|spec| spec.get(name));
     let zone = match value("timeZone").map(|node| (node, node.text().unwrap_or_default())) {
         None | Some((_, "null" | "~")) => Rc::clone(&defaults.controller),
         Some((node, name)) => match find_zone(name, &defaults.zones) {
@@ -80,6 +97,13 @@ fn object(object: &Node, text: &Text, defaults: &Defaults, found: &mut Found) {
         let finding = Finding::of(job, Code::ShortDeadline, message);
         found.findings.push(finding);
     }
+}
+
+/// Whether another program puts the value there. envsubst and `OpenShift` do it
+/// for names after a dollar sign.
+fn is_filled_in(node: &Node, text: &Text) -> bool {
+    let has_name = |value: &str| value.contains("${") || value.contains("$(");
+    text.is_filled_in(node) || node.text().is_some_and(has_name)
 }
 
 fn find_zone(name: &str, zones: &zone::Zones) -> Result<Rc<zone::Zone>, Refused> {

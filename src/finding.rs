@@ -33,6 +33,8 @@ pub enum Code {
     ShortMonth,
     /// The step does not divide the hour, the day or the month
     UnevenStep,
+    /// Versions of systemd from before December 2026 lose a run
+    OldSystemd,
     /// A time zone is set where the system does not look at it
     ZoneIgnored,
     /// The time zone does not exist
@@ -61,6 +63,7 @@ impl Code {
             Self::DayAnd => "day-and",
             Self::ShortMonth => "short-month",
             Self::UnevenStep => "uneven-step",
+            Self::OldSystemd => "old-systemd",
             Self::ZoneIgnored => "zone-ignored",
             Self::ZoneUnknown => "zone-unknown",
             Self::GithubInterval => "github-interval",
@@ -68,6 +71,15 @@ impl Code {
             Self::ShortDeadline => "short-deadline",
             Self::SameMinute => "same-minute",
         }
+    }
+
+    /// Whether the schedule does what it says, and only could be better or
+    /// clearer.
+    pub fn is_advice(self) -> bool {
+        matches!(
+            self,
+            Self::DayAnd | Self::UnevenStep | Self::GithubDelay | Self::SameMinute
+        )
     }
 
     /// Whether the schedule does not run at all because of it.

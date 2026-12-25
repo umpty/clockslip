@@ -8,6 +8,10 @@ use granit_parser::{Event, Parser};
 /// A document that is nested deeper is refused.
 const DEEPEST: usize = 100;
 
+/// How many maps are merged into one. A file can merge maps that merge others,
+/// and so unfold into more than anyone can read.
+const MOST_MERGED: usize = 100;
+
 #[derive(Debug, Clone)]
 pub struct Node {
     pub line: usize,
@@ -45,16 +49,23 @@ impl Node {
 
     /// The value of a key, also of one that `<<` merges in.
     pub fn get(&self, key: &str) -> Option<&Rc<Self>> {
+        let mut left = MOST_MERGED;
+        self.find(key, &mut left)
+    }
+
+    fn find(&self, key: &str, left: &mut usize) -> Option<&Rc<Self>> {
         let entries = self.entries();
-        let find = |key: &str| {
+        let own = |key: &str| {
             let mut found = entries.iter().filter(|(name, _)| name.text() == Some(key));
             found.next().map(|(_, value)| value)
         };
-        find(key).or_else(|| {
-            let merged = find("<<")?;
-            let mut own = merged.entries().iter();
-            own.find(|(name, _)| name.text() == Some(key))
-                .map(|(_, value)| value)
+        own(key).or_else(|| {
+            let merged = own("<<")?;
+            let maps = merged.list().unwrap_or(std::slice::from_ref(merged));
+            maps.iter().find_map(|map| {
+                *left = left.checked_sub(1)?;
+                map.find(key, left)
+            })
         })
     }
 }

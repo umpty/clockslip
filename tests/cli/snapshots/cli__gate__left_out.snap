@@ -1,0 +1,14 @@
+---
+source: tests/cli/gate.rs
+expression: run.stderr
+---
+clockslip: .github/workflows/a.yml:3: left out, because it is a template. Check what it renders to
+clockslip: a.timer: left out, because it is a template. Check what it renders to
+clockslip: chart/bare.yaml:4: left out, because it is a template. Check what it renders to
+clockslip: chart/envsubst.yaml:4: left out, because it is a template. Check what it renders to
+clockslip: chart/quoted.yaml:4: left out, because it is a template. Check what it renders to
+clockslip: chart/spec.yaml:1: left out, because it is a template. Check what it renders to
+clockslip: chart/zone.yaml:5: left out, because it is a template. Check what it renders to
+clockslip: cron.d/a:1: left out, because it is a template. Check what it renders to
+clockslip: cron.d/a:2: left out, because it is a template. Check what it renders to
+clockslip: patch.yaml:1: left out, because it has no schedule. A patch for a CronJob can be like that

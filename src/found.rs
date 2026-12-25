@@ -1,6 +1,7 @@
 //! What the readers of the file formats share.
 
 use std::collections::BTreeMap;
+use std::fmt::Display;
 use std::rc::Rc;
 
 use clap::ValueEnum;
@@ -8,6 +9,7 @@ use clap::ValueEnum;
 use crate::cron::Refused;
 use crate::finding::{Code, Finding};
 use crate::job::{self, Job, Place, System};
+use crate::yaml::Node;
 use crate::zone::{Zone, Zones};
 
 /// What holds for schedules that do not say it themselves.
@@ -29,9 +31,19 @@ pub struct Found {
     pub findings: Vec<Finding>,
     /// What could not be read.
     pub problems: Vec<String>,
-    /// Files in a directory that were left out on purpose.
+    /// What was come across in a directory and left out on purpose.
     pub skipped: Vec<String>,
+    /// Whether the file was named. Leaving it out is a problem then.
+    pub named: bool,
 }
+
+/// Whether text is filled in by a program such as Helm before the system sees
+/// it. GitHub's own `${{` is not meant.
+pub fn is_template(text: &str) -> bool {
+    text.contains("{%") || text.replace("${{", "").contains("{{")
+}
+
+pub const TEMPLATE: &str = "it is a template. Check what it renders to";
 
 /// A file with its lines, for places and for the comments that permit
 /// something.
@@ -64,6 +76,17 @@ impl<'a> Text<'a> {
             lines,
             permits,
         }
+    }
+
+    /// Whether another program puts the value there. Without quotes the braces
+    /// of a template are a map to YAML.
+    pub fn is_filled_in(&self, node: &Node) -> bool {
+        if let Some(value) = node.text() {
+            return is_template(value);
+        }
+        let is_map = |entry: &(Rc<Node>, Rc<Node>)| entry.0.text().is_none();
+        let line = self.lines.get(node.line - 1).unwrap_or(&"");
+        node.entries().iter().any(is_map) && is_template(line)
     }
 
     pub fn place(&self, line: usize) -> Place {
@@ -102,6 +125,25 @@ pub struct Entry<'a> {
 const MOST_JOBS: usize = 100_000;
 
 impl Found {
+    /// Nothing yet, from the same place.
+    #[must_use]
+    pub fn alike(&self) -> Self {
+        Self {
+            named: self.named,
+            ..Self::default()
+        }
+    }
+
+    /// Notes that something was not read.
+    pub fn leave_out(&mut self, place: &impl Display, reason: &str) {
+        let list = if self.named {
+            &mut self.problems
+        } else {
+            &mut self.skipped
+        };
+        list.push(format!("{place}: left out, because {reason}"));
+    }
+
     /// Adds what was found in another file.
     pub fn append(&mut self, mut other: Self) {
         let free = MOST_JOBS.saturating_sub(self.jobs.len());

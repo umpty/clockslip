@@ -42,6 +42,7 @@ struct FindingRecord<'a> {
     file: Option<&'a str>,
     line: Option<usize>,
     code: Code,
+    advice: bool,
     system: System,
     expression: Option<&'a str>,
     message: &'a str,
@@ -107,6 +108,7 @@ pub fn findings_as_json(findings: &[Finding], out: &mut impl Write) -> io::Resul
                 file: finding.place.file.as_deref(),
                 line: line_of(&finding.place),
                 code: finding.code,
+                advice: finding.code.is_advice(),
                 system: finding.system,
                 expression: finding.expression.as_deref(),
                 message: &finding.message,
@@ -192,7 +194,12 @@ pub fn findings_as_text(findings: &[Finding], out: &mut impl Write) -> io::Resul
             expression.map_or(String::new(), |text| format!("{}: ", on_one_line(text)));
         let message = shortened(&plain(&finding.message), LONGEST_MESSAGE);
         let code = finding.code.name();
-        writeln!(out, "{place}{code}: {expression}{message}")?;
+        let kind = if finding.code.is_advice() {
+            " (advice)"
+        } else {
+            ""
+        };
+        writeln!(out, "{place}{code}{kind}: {expression}{message}")?;
     }
     Ok(())
 }
