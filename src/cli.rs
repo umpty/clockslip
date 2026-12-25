@@ -34,15 +34,15 @@ Reads crontabs, files in cron.d, systemd timers, CronJobs of Kubernetes and
 workflows of GitHub Actions. A directory is searched for all of them.
 
 Examples:
-  clockslip next /etc/cron.d /etc/systemd/system
+  clockslip next /etc/cron.d /usr/lib/systemd/system
   clockslip next -e '30 2 * * *' --timezone Europe/Berlin
   clockslip check
 
 Exit codes:
   0  done, and for check: nothing found
-  1  check found something, or next could not read something
+  1  check found something, or another command failed
   2  wrong usage
-  3  check could not read something";
+  3  check could not read or write something";
 
 const NEXT_HELP: &str = "\
 Runs are listed in the order of time. Each comes with its offset from UTC, its
@@ -210,6 +210,10 @@ pub fn main() -> ExitCode {
         Ok(cli) => cli,
         Err(error) => return explain(&error),
     };
+    let unfinished = match cli.command {
+        Command::Check(_) => ExitCode::from(NOT_FINISHED),
+        _ => ExitCode::FAILURE,
+    };
     let result = match cli.command {
         Command::Next(next) => run_next(&next),
         Command::Check(check) => run_check(&check),
@@ -228,7 +232,7 @@ pub fn main() -> ExitCode {
         }
         Err(Failure::Output(error)) => {
             complain(&format!("cannot write the output: {error}"));
-            ExitCode::from(NOT_FINISHED)
+            unfinished
         }
     }
 }

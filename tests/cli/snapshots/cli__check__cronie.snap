@@ -8,6 +8,5 @@ crontab:4: invalid: 0 5 * * *: cronie refuses it: the command is missing
 crontab:5: invalid: 0 5 * * *: cronie refuses it: the command starts with *. Cron has five fields, and none for seconds
 crontab:6: zone-unknown: there is no time zone "america/new_york". It is America/New_York. cronie takes UTC for it
 crontab:9: dst-skipped: 30 2 * * *: 02:30 on 2027-03-28 does not exist in CET-1CEST,M3.5.0,M10.5.0/3, and cronie skips the run
-crontab:9: dst-repeated: 30 2 * * *: 02:30 on 2027-10-31 comes twice in CET-1CEST,M3.5.0,M10.5.0/3, and cronie runs it both times
 crontab:11: ignored: cronie ignores the line, because its last line does not end with a line break
-clockslip: 3 schedules, 8 findings
+clockslip: 3 schedules, 7 findings

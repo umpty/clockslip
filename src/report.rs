@@ -130,7 +130,11 @@ pub fn jobs_as_text(jobs: &[Listed], now: i64, out: &mut impl Write) -> io::Resu
     for listed in jobs {
         let job = listed.job;
         let mut row = |at: i64, time: String, zone: &str, from_now: String, note: &str| {
-            let place = [plain(&job.expression), whereabouts(job), note.to_owned()];
+            let place = [
+                on_one_line(&job.expression),
+                whereabouts(job),
+                note.to_owned(),
+            ];
             let [expression, place, note] = place;
             let place = if note.is_empty() {
                 place
@@ -184,7 +188,8 @@ pub fn findings_as_text(findings: &[Finding], out: &mut impl Write) -> io::Resul
             .expression
             .as_deref()
             .filter(|text| !text.is_empty());
-        let expression = expression.map_or(String::new(), |text| format!("{}: ", plain(text)));
+        let expression =
+            expression.map_or(String::new(), |text| format!("{}: ", on_one_line(text)));
         let (code, message) = (finding.code.name(), plain(&finding.message));
         writeln!(out, "{place}{code}: {expression}{message}")?;
     }
@@ -224,6 +229,11 @@ fn note(job: &Job, run: &Run) -> String {
     } else {
         format!("({})", notes.join(", "))
     }
+}
+
+/// A schedule on one line, without the tabs that align it in its file.
+fn on_one_line(text: &str) -> String {
+    plain(&text.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 /// Shows text from a file without the characters that steer a terminal.

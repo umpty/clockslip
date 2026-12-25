@@ -150,7 +150,7 @@ fn reports_times_that_a_search_in_whole_hours_misses() {
             "kubernetes",
             "0 3 * * *",
             "Australia/Lord_Howe",
-            "03:00 on 2027-10-03",
+            "03:00 on 2027-04-04",
         ),
         ("systemd", "03:50", "Pacific/Chatham", "03:50 on 2027-09-26"),
     ] {
@@ -576,4 +576,55 @@ fn what_cannot_be_read_is_not_a_clean_result() {
     let run = folder.run_with_input(&["check", "-"], "kind: CronJob\nspec: {{ x }}: }\n");
     assert_eq!(run.code, Some(3));
     assert!(run.stderr.contains("It is a template"), "{}", run.stderr);
+}
+
+#[test]
+fn an_output_that_cannot_be_written_is_a_failure() {
+    let full = std::path::Path::new("/dev/full");
+    if !full.exists() {
+        return;
+    }
+    let folder = Folder::new(&[("a.cron", "0 0 30 2 * x\n")]);
+    for (command, code) in [("next", 1), ("check", 3), ("man", 1)] {
+        let mut command = folder.command(&[command]);
+        let output = std::fs::File::create(full).unwrap();
+        let output = command.stdout(output).output().unwrap();
+        let message = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.code(), Some(code), "{message}");
+        assert!(message.contains("cannot write the output"), "{message}");
+    }
+}
+
+/// Every line was tried with the real programs, in a file in `cron.d`.
+#[test]
+fn reads_odd_lines_of_a_crontab_like_cron() {
+    for (line, debian, cronie) in [
+        ("FOO = bar", true, true),
+        ("\"A B\" = 'c'", true, true),
+        ("FOO=\"q\" z", false, false),
+        ("FOO=\"unclosed", false, false),
+        ("\"unclosed=x # y", false, false),
+        ("\"a=b\"=c", false, false),
+        ("\t0 5\t* * * root x", true, true),
+        ("- 0 5 * * * root x", false, false),
+        ("-0 5 * * * root x", false, true),
+        ("0 5 * * * root", false, false),
+        ("0 5 * * * root ", true, false),
+        ("@daily root x\r", true, true),
+        ("@Daily root x", false, false),
+        ("0 5 * * root x", false, false),
+        ("0 5 * * mon root x", true, true),
+        ("* * * * * * root x", false, false),
+    ] {
+        let folder = Folder::new(&[("cron.d/a", &format!("{line}\n"))]);
+        for (cron, accepts) in [("debian", debian), ("cronie", cronie)] {
+            let run = folder.run(&["next", "--cron", cron]);
+            assert_eq!(
+                run.code == Some(0),
+                accepts,
+                "{cron} {line:?}: {}",
+                run.stderr
+            );
+        }
+    }
 }

@@ -23,12 +23,12 @@ Reads crontabs, files in cron.d, systemd timers, CronJobs of Kubernetes and
 workflows of GitHub Actions. A directory is searched for all of them.
 
 Examples:
-  clockslip next /etc/cron.d /etc/systemd/system
+  clockslip next /etc/cron.d /usr/lib/systemd/system
   clockslip next -e '30 2 * * *' --timezone Europe/Berlin
   clockslip check
 
 Exit codes:
   0  done, and for check: nothing found
-  1  check found something, or next could not read something
+  1  check found something, or another command failed
   2  wrong usage
-  3  check could not read something
+  3  check could not read or write something

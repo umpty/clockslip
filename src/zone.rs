@@ -130,6 +130,15 @@ impl Zone {
         span.map_or(local, |span| span.start.max(local - span.offset))
     }
 
+    /// The instants at which the clock shows a local time: none, one or two.
+    pub fn instants(&self, local: i64) -> Vec<i64> {
+        let near = self.span_at(local);
+        let spans = &self.spans[near.saturating_sub(1)..self.spans.len().min(near + 2)];
+        let instants = spans.iter().map(|span| (span, local - span.offset));
+        let shown = instants.filter(|(span, instant)| (span.start..span.end).contains(instant));
+        shown.map(|(_, instant)| instant).collect()
+    }
+
     /// The last abbreviation in use for winter or summer time, such as CET.
     pub fn abbreviation(&self, summer: bool) -> Option<&str> {
         let recent = &self.spans[..self.spans.len().min(80)];
@@ -215,6 +224,11 @@ mod tests {
         assert_eq!(zone.offset_at(change - 1), HOUR);
         assert_eq!(zone.abbreviation(false), Some("CET"));
         assert_eq!(zone.abbreviation(true), Some("CEST"));
+        let quarter_past = |day| Date::new(2027, 10, day).midnight() + 9 * HOUR / 4;
+        assert_eq!(zone.instants(quarter_past(30)).len(), 1);
+        let twice = zone.instants(quarter_past(31));
+        assert_eq!((twice.len(), twice[1] - twice[0]), (2, HOUR));
+        assert_eq!(zone.instants(change + HOUR), [0; 0]);
         assert_eq!(Zone::utc().spans().len(), 1);
         assert_eq!(Zone::utc().abbreviation(true), None);
     }

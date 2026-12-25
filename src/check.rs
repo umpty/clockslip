@@ -1,29 +1,22 @@
 //! Finds what is surprising about the schedules.
 
+mod clock;
+
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use crate::civil::{DAY, Date, HOUR, MINUTE};
+use crate::civil::{DAY, Date, MINUTE};
 use crate::cron::{Cron, Unit};
-use crate::engine::{Calendar, Habit, LeftOut, Repeated, Run, Runs};
+use crate::engine::Run;
 use crate::finding::{Code, Finding};
 use crate::job::{Job, System, Timing};
 use crate::systemd::{self, Clock};
-use crate::vixie;
-use crate::zone::{Span, Zone};
+use crate::zone::Zone;
 
-/// How far ahead changes of the clock are looked at.
-const CLOCK_CHANGES: i64 = 5 * 366 * DAY;
 /// How far ahead jobs at the same minute are looked for.
 const TOGETHER: i64 = 8 * DAY;
 /// The shortest interval of GitHub, in minutes.
 const GITHUB_INTERVAL: u32 = 5;
-/// Nothing is made up for and nothing is held back.
-const PLAIN: Habit = Habit {
-    left_out: LeftOut::Lost,
-    repeated: Repeated::Again,
-    limit: i64::MAX,
-};
 /// How many jobs a message names.
 const NAMED: usize = 5;
 
@@ -59,7 +52,7 @@ fn check_job(job: &Job, after: i64) -> Vec<Finding> {
     if let Timing::Systemd(expression, clock) = &job.timing {
         findings.extend(check_expression(job, expression, clock));
     }
-    findings.extend(check_clock(job, after));
+    findings.extend(clock::check(job, after));
     findings
 }
 
@@ -287,147 +280,6 @@ fn check_expression(job: &Job, expression: &systemd::Expression, clock: &Clock) 
     findings
 }
 
-/// Reports runs that a change of the clock drops or doubles.
-fn check_clock(job: &Job, after: i64) -> Vec<Finding> {
-    let mut findings: Vec<Finding> = Vec::new();
-    if let Timing::Systemd(_, Clock::Season { .. }) = job.timing {
-        return findings;
-    }
-    let spans = job.zone.spans();
-    let first = job.zone.span_at(after) + 1;
-    let ahead = spans[first - 1..].windows(2);
-    for pair in ahead.take_while(|pair| pair[1].start < after + CLOCK_CHANGES) {
-        if let Some(finding) = check_change(job, &pair[0], &pair[1])
-            && findings.iter().all(|known| known.code != finding.code)
-        {
-            findings.push(finding);
-        }
-        if findings.len() == 2 {
-            break;
-        }
-    }
-    if findings.is_empty() {
-        findings.extend(check_pause(job, after));
-    }
-    findings
-}
-
-/// The local times of a job, without what the system makes of them.
-fn calendar(job: &Job) -> Option<(Box<dyn Calendar>, Habit)> {
-    Some(match &job.timing {
-        Timing::Cron(cron) => (Box::new(cron.clone()), vixie::habit(cron)),
-        Timing::CronElsewhere(cron, _) | Timing::Kubernetes(cron) => {
-            (Box::new(cron.clone()), PLAIN)
-        }
-        Timing::GitHub(cron) => {
-            let habit = Habit {
-                left_out: LeftOut::LateOnce,
-                ..PLAIN
-            };
-            (Box::new(cron.clone()), habit)
-        }
-        Timing::Systemd(expression, _) => {
-            let habit = Habit {
-                repeated: Repeated::OnceFromStart,
-                ..PLAIN
-            };
-            (Box::new(expression.clone()), habit)
-        }
-        Timing::Unforeseen(_) => return None,
-    })
-}
-
-fn check_change(job: &Job, before: &Span, span: &Span) -> Option<Finding> {
-    let (calendar, habit) = calendar(job)?;
-    let (old, new) = (before.local_end(), span.local_start());
-    let zone = job.zone.name();
-    let system = job.system.name();
-    let (code, message) = if new > old {
-        if habit.left_out != LeftOut::Lost || calendar.every_hour() {
-            return passed_over(job, span);
-        }
-        let Some(times) = times(&*calendar, old, new) else {
-            return passed_over(job, span);
-        };
-        let message = format!("{times} does not exist in {zone}, and {system} skips the run");
-        (Code::DstSkipped, message)
-    } else {
-        let times = times(&*calendar, new, old)?;
-        if job.system == System::GitHub && !calendar.every_hour() {
-            let message = format!(
-                "{times} comes twice in {zone}. GitHub does not document whether it then runs \
-                 once or twice"
-            );
-            (Code::DstRepeated, message)
-        } else if calendar.every_hour() {
-            if habit.repeated == Repeated::Again {
-                return None;
-            }
-            let message = format!(
-                "{times} comes twice in {zone}, and {system} runs nothing the second time, so the \
-                 pause is longer there"
-            );
-            (Code::DstSkipped, message)
-        } else {
-            if habit.repeated != Repeated::Again {
-                return None;
-            }
-            let message = format!("{times} comes twice in {zone}, and {system} runs it both times");
-            (Code::DstRepeated, message)
-        }
-    };
-    Some(Finding::of(job, code, message).at(span.start, &job.zone))
-}
-
-/// The first of the matching times between two local times, with its date.
-fn times(calendar: &dyn Calendar, from: i64, until: i64) -> Option<String> {
-    let first = calendar.next(from, until)?;
-    let more = calendar
-        .next((first / MINUTE + 1) * MINUTE, until)
-        .is_some();
-    let later = if more { " and later" } else { "" };
-    let (date, time) = date_and_time(first);
-    Some(format!("{time}{later} on {date}"))
-}
-
-/// A local date and the time to the minute.
-fn date_and_time(local: i64) -> (String, String) {
-    let date = Date::of(local);
-    let minutes = local.rem_euclid(DAY) / MINUTE;
-    (
-        format!("{}-{:02}-{:02}", date.year, date.month, date.day),
-        format!("{:02}:{:02}", minutes / 60, minutes % 60),
-    )
-}
-
-/// Reports a run that does exist and that is still passed over. Kubernetes and
-/// systemd search in steps of whole hours, which misses times after a clock
-/// jumped by two hours or by a part of one.
-fn passed_over(job: &Job, span: &Span) -> Option<Finding> {
-    if !matches!(job.timing, Timing::Kubernetes(_) | Timing::Systemd(..)) {
-        return None;
-    }
-    let (calendar, _) = calendar(job)?;
-    let from = span.start - 3 * HOUR;
-    let until = span.start + 3 * HOUR;
-    let calendar: Rc<dyn Calendar> = Rc::from(calendar);
-    let expected = minutes(from, until, |after| {
-        Runs::new(Rc::clone(&calendar), Rc::clone(&job.zone), PLAIN, after)
-    });
-    let actual = minutes(from, until, |after| job.runs(after));
-    let missing = expected
-        .into_iter()
-        .find(|at| actual.binary_search(at).is_err())?;
-    let (date, time) = date_and_time(job.zone.local(missing));
-    let message = format!(
-        "{} passes over {time} on {date}, although it exists, because of how the clock in {} \
-         jumps then",
-        job.system.name(),
-        job.zone.name()
-    );
-    Some(Finding::of(job, Code::DstSkipped, message).at(missing, &job.zone))
-}
-
 /// The minutes from `from` to `until` in which there is a run, in order. A job
 /// can start many times in a minute, and the rest of them is passed over.
 fn minutes<R: Iterator<Item = Run>>(
@@ -446,29 +298,6 @@ fn minutes<R: Iterator<Item = Run>>(
         }
     }
     found
-}
-
-/// Reports a run of a job with `CRON_TZ` that cronie holds back while the
-/// clock of the machine repeats an hour.
-fn check_pause(job: &Job, after: i64) -> Option<Finding> {
-    let Timing::CronElsewhere(cron, machine) = &job.timing else {
-        return None;
-    };
-    if cron.wild {
-        return None;
-    }
-    let near = |(start, _): &(i64, i64)| (after..after + CLOCK_CHANGES).contains(start);
-    let mut pauses = vixie::repeated_hours(machine).into_iter().filter(near);
-    let (start, times) = pauses.find_map(|(start, end)| {
-        let offset = job.zone.offset_at(start);
-        Some((start, times(cron, start + offset, end + offset)?))
-    })?;
-    let message = format!(
-        "cronie skips the run of {times}, because the clock of the machine in {} repeats an hour \
-         then",
-        machine.name()
-    );
-    Some(Finding::of(job, Code::DstSkipped, message).at(start, &job.zone))
 }
 
 /// Reports for each system the minute at which the most jobs start.

@@ -33,4 +33,5 @@ Known to differ, and left out by `examples/cases.rs`:
 - Debian's cron on ARM does not see some mistakes, because `char` has no sign there. The job then never runs. clockslip reports the mistake, as cron does on x86-64.
 - systemd, days counted from the end of the month (`~`) on the very day of a change of the clock. The answer then depends on what the C library was asked before.
 - systemd, seconds in Pacific/Chatham, where the clock jumps from 02:45 to 03:45.
+- systemd, an abbreviation such as `CEST` as time zone. After the last change of the clock systemd can run the timer once more before it stops.
 - systemd before version 263 loses the first run after midnight for steps such as `*:0/7`. clockslip shows the runs of version 263, and `uneven-step` mentions it.

@@ -266,7 +266,7 @@ pub fn runs_elsewhere(cron: Cron, zone: Rc<Zone>, machine: &Zone, after: i64) ->
 
 /// The instants between which the clock of a zone shows the times that it has
 /// shown before.
-pub fn repeated_hours(zone: &Zone) -> Vec<(i64, i64)> {
+fn repeated_hours(zone: &Zone) -> Vec<(i64, i64)> {
     zone.spans()
         .windows(2)
         .map(|pair| (pair[1].start, pair[0].offset - pair[1].offset))

@@ -53,7 +53,7 @@ clockslip: 5 schedules, 4 findings
 More examples:
 
 ```sh
-clockslip next /etc/crontab /etc/cron.d /etc/systemd/system
+clockslip next /etc/crontab /etc/cron.d /usr/lib/systemd/system
 crontab -l | clockslip next -
 clockslip next -e '30 2 * * *' --timezone America/New_York --from 2027-03-13
 clockslip next -e 'Mon *-*-* 02:30' --system systemd --count 10
@@ -80,7 +80,7 @@ A clock that jumps leaves out local times in spring and repeats some in autumn. 
 |---|---|---|---|
 | Debian's cron and cronie, fixed time such as `30 2 * * *` | runs right after the jump | runs once | either is enough |
 | The same, when the minute or the hour starts with `*` | is lost | runs twice | either is enough |
-| cronie with `CRON_TZ` | is lost | runs twice | either is enough |
+| cronie with a `CRON_TZ` other than that of the machine | is lost | runs twice | either is enough |
 | systemd | is lost | runs once, also `*:0/30`, which then pauses for an hour | both have to match |
 | Kubernetes | is lost | runs twice | either is enough |
 | GitHub | runs right after the jump | not documented | either is enough |

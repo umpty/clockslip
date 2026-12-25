@@ -79,8 +79,13 @@ fn number(unit: Unit, text: &str) -> Result<u32, String> {
 /// comes after it. It does not say what happens in the hour that comes twice,
 /// so there a job that does not run every hour is shown once.
 pub fn runs(cron: Cron, zone: Rc<Zone>, after: i64) -> Runs<Cron> {
+    let habit = habit(&cron);
+    Runs::new(cron, zone, habit, after)
+}
+
+pub fn habit(cron: &Cron) -> Habit {
     let every_hour = cron.every_hour();
-    let habit = Habit {
+    Habit {
         left_out: if every_hour {
             LeftOut::Lost
         } else {
@@ -92,6 +97,5 @@ pub fn runs(cron: Cron, zone: Rc<Zone>, after: i64) -> Runs<Cron> {
             Repeated::Once
         },
         limit: i64::MAX,
-    };
-    Runs::new(cron, zone, habit, after)
+    }
 }

@@ -145,10 +145,17 @@ impl Reader<'_> {
         };
         let fields = if content.starts_with('@') { 1 } else { 5 };
         let (expression, command) = split_fields(content, fields);
-        let words = if self.kind == Kind::System { 2 } else { 1 };
-        let mistake = if command.starts_with('*') {
+        let is_whole = match self.kind {
+            Kind::User => !command.is_empty(),
+            // Debian's cron starts an empty command when a space follows the user.
+            Kind::System if system == System::Debian => command.contains([' ', '\t']),
+            Kind::System => command.split_whitespace().count() > 1,
+        };
+        let mistake = if content.starts_with([' ', '\t']) {
+            Some("a space follows the hyphen")
+        } else if command.starts_with('*') {
             Some("the command starts with *. Cron has five fields, and none for seconds")
-        } else if command.split_whitespace().count() < words {
+        } else if !is_whole {
             Some(if self.kind == Kind::System {
                 "the user or the command is missing"
             } else {
@@ -200,6 +207,7 @@ fn variable(content: &str) -> Option<(&str, &str)> {
     let (name, rest) = match quoted(content) {
         Some((name, _)) if name.contains('=') => return None,
         Some(split) => split,
+        None if content.starts_with(['"', '\'']) => return None,
         None => content.split_at(content.find(|c: char| c == '=' || c.is_ascii_whitespace())?),
     };
     let value = rest.trim_start().strip_prefix('=')?.trim();
