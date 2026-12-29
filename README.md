@@ -108,22 +108,11 @@ A clock that jumps leaves out local times in spring and repeats some in autumn. 
 
 Versions of systemd from before December 2026, which are in Debian 13 and Ubuntu 24.04, also stop a timer such as `0/7:00` or `*-1/5-1 02:30` when the clock goes forward, and it does not start again by itself. `check` reports it as `timer-stops`. The same timers written as `0..23/7:00` and `*-1..12/5-1 02:30` run on.
 
-When cron makes up for times that are left out, it waits 10 seconds after each missed minute that had a job. So 30 jobs at 30 different minutes start over the first five minutes after the jump. clockslip shows all of them at the minute of the jump, and the comparison below does not see the difference.
+When cron makes up for times that are left out, it waits 10 seconds after each missed minute that had a job. So 30 jobs at 30 different minutes start over the first five minutes after the jump. clockslip shows all of them at the minute of the jump.
 
 In both crons a day field that starts with `*`, such as `*/2`, makes that both have to match.
 
-This comes from the programs, not from their manuals. Random schedules, most of them around changes of the clock in 14 time zones, were given to clockslip and to the real thing: the main loop of Debian's cron 3.0pl1-197 and of cronie 1.8.0 on a simulated clock, `systemd-analyze calendar` of systemd 263, and the cron package of Kubernetes. In the last comparison, of 16,000 schedules for each of the first three and 40,000 for Kubernetes, every run and every refusal was the same.
-
-What is accepted was compared too, with random files. In the last comparison there was no difference:
-
-| Files | Compared with |
-|---|---|
-| 32,000 crontabs for each cron | The lines that Debian's cron and cronie read |
-| 24,000 timers | The settings that `systemd-analyze verify` ignores, and the timers that it refuses |
-| 40,000 CronJobs | What the API server of Kubernetes 1.38 refuses |
-| 40,000 workflows | The mistakes that the parser in GitHub's language server finds |
-
-[CONTRIBUTING.md](CONTRIBUTING.md#comparison) tells how to repeat it, which cases are known to differ, and what is not looked at. GitHub does not publish its scheduler, so there clockslip follows the documentation.
+GitHub does not publish its scheduler, so there clockslip follows the documentation.
 
 ### What it does not see
 
@@ -131,7 +120,7 @@ Cron looks up the user of each line in `/etc/crontab` and `/etc/cron.d`, and clo
 
 ### Speed
 
-Checking 10,000 different schedules that run often takes 0.8 seconds of processor time and 20 MB, on an Apple M4 Max. A single schedule takes a few milliseconds.
+A single schedule takes a few milliseconds, and 10,000 different schedules that run often about a second.
 
 ## Development
 
